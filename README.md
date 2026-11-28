@@ -2,11 +2,11 @@
 
 Videojuego 2D de plataformas, disparos y puzzle sobre **la fotosíntesis y el equilibrio del bosque**. Lo desarrollé de forma individual para la **Recuperación 1 de la Unidad 2** de la materia *Creación de Videojuegos*, en **Unity 6.6** para **navegador (WebGL)**.
 
-> **Estado actual:** Avance 1 en curso. Ya están el diseño del juego ([Docs/GDD.md](Docs/GDD.md)) y los primeros diseños de personajes. El proyecto de Unity y el Nivel 1 jugable se agregan en los siguientes commits. El avance completo está en [Avances](#avances).
+> **Estado actual:** Avance 1 en curso. Ya están el diseño del juego ([Docs/GDD.md](Docs/GDD.md)) y el arte base del Nivel 1 (Lumi animado, el Abuelo Ceiba, objetos, enemigos, plataformas y fondo). El proyecto de Unity y el Nivel 1 jugable se agregan en los siguientes commits. El avance completo está en [Avances](#avances).
 
 **Jugar en el navegador:** *(el enlace de itch.io se agrega al publicar el build)*
 
-![Lumi y el Abuelo Ceiba](Docs/Arte/Flow/portada_flow.jpg)
+![Raíces de Luz: Lumi y el Abuelo Ceiba](Docs/Arte/portada.jpg)
 
 ## ¿De qué trata?
 
@@ -25,6 +25,17 @@ En cada nivel el jugador aprende algo de la fotosíntesis mientras juega: qué n
 | 3 | **El Corazón de la Ceiba** | Puzzle | Rota e intercambia raíces con los pasos de la fotosíntesis para que la savia de luz fluya de la raíz (A) a la flor del corazón (B). Sin tiempo límite. | El orden de los pasos y la relación causa-efecto |
 
 La dificultad sube en cada nivel: el primero no castiga, el segundo pone presión con munición y vidas, y el tercero pide razonar el orden completo del proceso.
+
+## Arte
+
+Personajes, objetos y escenario listos para usarse en Unity (recortados de las hojas de Google Flow, con fondo transparente):
+
+![Sprites de Raíces de Luz](Docs/Arte/galeria_sprites.png)
+
+| Personaje | Diseño |
+|---|---|
+| **Lumi**, el espíritu-semilla | ![Lumi](Docs/Arte/Flow/lumi_diseno_flow.jpg) |
+| **Abuelo Ceiba**, el guía del bosque (normal, retrato para diálogos y dormido) | ![Abuelo Ceiba](Docs/Arte/Flow/ceiba_flow.jpg) |
 
 ## Controles
 
