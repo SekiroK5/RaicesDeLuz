@@ -423,7 +423,8 @@ public static class ConstructorEscenas
         var ceiba = new GameObject("Abuelo Ceiba (meta)").transform;
         ceiba.SetParent(mundo, false);
         ceiba.position = new Vector3(95.5f, 0, 0);
-        var arbol = Dibujo("Arbol", S("Sprites/Ceiba/ceiba_dormido"), ceiba, Vector3.zero, 1.05f, 6);
+        // Hundido en la tierra: las puntas de las raíces quedan detrás del pasto (el suelo se dibuja encima)
+        var arbol = Dibujo("Arbol", S("Sprites/Ceiba/ceiba_dormido"), ceiba, new Vector3(0, -0.95f, 0), 1.05f, 6);
         var luzCeiba = LuzPunto(ceiba, new Vector3(0, 4f, 0), 8f, 0.2f, new Color(1f, 0.85f, 0.55f));
         var polen = Particulas("Polen", ceiba, new Vector3(0, 5.5f, 0), new Color(1f, 0.85f, 0.4f), new Color(1f, 0.6f, 0.8f), 4f, 0.6f, 0.2f, 0.05f, 25, 2.8f, 9);
         var meta = ceiba.gameObject.AddComponent<MetaCeiba>();
@@ -757,15 +758,15 @@ public static class ConstructorEscenas
         tutorial.textoMision = UIFabrica.Texto("Mision", mision.transform, "", 44, UIFabrica.ColorTitulo, TextAnchor.MiddleCenter, c, new Vector2(0, 0), new Vector2(780, 60));
         tutorial.textoProgreso = UIFabrica.Texto("Progreso", mision.transform, "", 30, new Color(0.65f, 0.88f, 1f), TextAnchor.MiddleCenter, c, new Vector2(0, -50), new Vector2(780, 40));
 
-        // Diálogo del Abuelo Ceiba abajo
-        var dlg = UIFabrica.Rect("Dialogo Ceiba", t, new Vector2(0.5f, 0), new Vector2(60, 24), new Vector2(1320, 230), typeof(CanvasGroup));
+        // Diálogo del Abuelo Ceiba arriba, debajo de la misión, para no tapar el suelo donde se juega
+        var dlg = UIFabrica.Rect("Dialogo Ceiba", t, new Vector2(0.5f, 1), new Vector2(70, -212), new Vector2(1120, 170), typeof(CanvasGroup));
         dlg.GetComponent<CanvasGroup>().blocksRaycasts = false;
-        var caja = UIFabrica.Imagen("Caja", dlg, UIFabrica.SpriteDialogo, Color.white, c, Vector2.zero, new Vector2(1320, 230), true);
+        var caja = UIFabrica.Imagen("Caja", dlg, UIFabrica.SpriteDialogo, new Color(1, 1, 1, 0.93f), c, Vector2.zero, new Vector2(1120, 170), true);
         UIFabrica.Estirar((RectTransform)caja.transform);
-        var marco = UIFabrica.Imagen("Marco retrato", dlg, UIFabrica.SpriteDialogo, new Color(0.45f, 0.3f, 0.2f), new Vector2(0, 0.5f), new Vector2(-150, 30), new Vector2(250, 310), true);
-        var retrato = UIFabrica.Imagen("Retrato", marco.transform, S("Sprites/Ceiba/ceiba_retrato"), Color.white, c, Vector2.zero, new Vector2(220, 280));
-        var nombre = UIFabrica.Texto("Nombre", dlg, "Abuelo Ceiba", 34, new Color(0.45f, 0.25f, 0.1f), TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(130, -18), new Vector2(600, 50), false);
-        var texto = UIFabrica.Texto("Texto", dlg, "", 34, new Color(0.18f, 0.12f, 0.1f), TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(130, -68), new Vector2(1150, 150), false);
+        var marco = UIFabrica.Imagen("Marco retrato", dlg, UIFabrica.SpriteDialogo, new Color(0.45f, 0.3f, 0.2f), new Vector2(0, 0.5f), new Vector2(-130, -8), new Vector2(190, 230), true);
+        var retrato = UIFabrica.Imagen("Retrato", marco.transform, S("Sprites/Ceiba/ceiba_retrato"), Color.white, c, Vector2.zero, new Vector2(166, 208));
+        var nombre = UIFabrica.Texto("Nombre", dlg, "Abuelo Ceiba", 30, new Color(0.45f, 0.25f, 0.1f), TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(90, -12), new Vector2(600, 44), false);
+        var texto = UIFabrica.Texto("Texto", dlg, "", 30, new Color(0.18f, 0.12f, 0.1f), TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(90, -54), new Vector2(1000, 110), false);
         var d = dlg.gameObject.AddComponent<DialogoCeiba>();
         d.grupo = dlg.GetComponent<CanvasGroup>(); d.texto = texto; d.nombre = nombre; d.retrato = (RectTransform)retrato.transform;
         tutorial.dialogo = d;

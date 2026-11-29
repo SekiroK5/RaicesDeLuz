@@ -111,7 +111,8 @@ public class TutorialNivel1 : MonoBehaviour
         textoMision.text = m.titulo;
         textoProgreso.text = "";
         panelMision.localScale = Vector3.one * 1.12f;
-        Decir(m.dialogo, paso == 4 ? 7f : 0);
+        // Todos los mensajes se ocultan solos: la instrucción sigue visible en el panel de misión
+        Decir(m.dialogo, 7f);
         switch (paso)
         {
             case 0: indicador.Apuntar(objetivoMover); break;
