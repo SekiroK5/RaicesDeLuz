@@ -64,13 +64,34 @@ Personajes, objetos y escenario listos para usarse en Unity (recortados de las h
    git clone https://github.com/SekiroK5/RaicesDeLuz.git
    ```
 3. En Unity Hub: **Add > Add project from disk** y elige la carpeta `RaicesDeLuz`.
-4. Abre la escena `Assets/Scenes/Splash.unity` y presiona **Play**.
+4. Abre la escena `Assets/Scenes/Splash.unity` y presiona **Play**. También puedes abrir directamente `Assets/Scenes/Nivel1.unity` para probar el nivel.
+
+Menú **Raíces de Luz** dentro de Unity:
+
+- **Construir escenas**: vuelve a armar las escenas (Splash, MenuPrincipal, Nivel1 y Proximamente) desde `Assets/Scripts/Editor/ConstructorEscenas.cs`. Ahí están la posición de cada plataforma, gota, flor y brote del Nivel 1.
+- **Construir WebGL (itch.io)**: genera el build para navegador en `Builds/WebGL` con los ajustes que funcionan en itch.io.
+
+## Cómo está hecho
+
+| Carpeta | Contenido |
+|---|---|
+| `Assets/Scripts/Nucleo` | `Guardado` (progreso y volumen con PlayerPrefs) y `Escenas` (cambio de escena con fundido) |
+| `Assets/Scripts/Jugador` | `ControlLumi` (movimiento, salto con *coyote time* y búfer, interacción con E) y `AnimadorSprites` |
+| `Assets/Scripts/Nivel` | `ControladorNivel` (estados Jugar, Pausa, Fin del nivel y Game Over; puntaje y tiempo), `TutorialNivel1` (misiones), rocío, flores, brotes, charcos y la meta |
+| `Assets/Scripts/UI` | Menú principal, splash, opciones, diálogo del Abuelo Ceiba y la fábrica de interfaz |
+| `Assets/Scripts/Audio` | Música y efectos sintetizados por código |
+| `Assets/Scripts/Efectos` | Partículas, textos flotantes, parallax del fondo |
+| `Assets/Scripts/Editor` | Importación del arte, constructor de escenas y build WebGL |
 
 ## Estructura del repositorio
 
 ```
 RaicesDeLuz/
-├── Assets/            Proyecto de Unity (escenas, scripts, arte, audio)
+├── Assets/
+│   ├── Scenes/        Splash, MenuPrincipal, Nivel1 y Proximamente
+│   ├── Scripts/       Código del juego (ver "Cómo está hecho")
+│   ├── Art/           Sprites, fondos, interfaz y materiales
+│   └── Fonts/         Fuente Pixelify Sans y su licencia
 ├── Docs/
 │   ├── GDD.md         Documento de diseño: historia, niveles, mecánicas y justificaciones
 │   ├── CREDITOS.md    Autor, herramientas y licencias de los recursos
