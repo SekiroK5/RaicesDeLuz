@@ -1,0 +1,820 @@
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem.UI;
+using UnityEngine.Rendering.Universal;
+using UnityEngine.UI;
+
+/// <summary>
+/// Arma las escenas del juego desde código (Splash, Menú principal, Nivel 1 y Próximamente) y las guarda como
+/// escenas normales de Unity, que luego se pueden abrir y ajustar en el editor.
+/// Menú: Raíces de Luz > Construir escenas.
+/// En consola: Unity -batchmode -quit -projectPath . -executeMethod ConstructorEscenas.ConstruirTodo
+/// </summary>
+public static class ConstructorEscenas
+{
+    const string Arte = "Assets/Art/";
+    const string Escenas = "Assets/Scenes/";
+
+    static Material matParticula;
+    static PhysicsMaterial2D sinFriccion;
+    static Font fuente;
+    static int capaSuelo, capaJugador;
+
+    // ======================================================================================
+    // Entrada
+    // ======================================================================================
+
+    [MenuItem("Raices de Luz/Construir escenas")]
+    public static void ConstruirTodo()
+    {
+        PrepararAssets();
+        ConstruirSplash();
+        ConstruirMenu();
+        ConstruirNivel1();
+        ConstruirProximamente();
+        EditorBuildSettings.scenes = new[] { "Splash", "MenuPrincipal", "Nivel1", "Proximamente" }
+            .Select(n => new EditorBuildSettingsScene(Escenas + n + ".unity", true)).ToArray();
+        AssetDatabase.SaveAssets();
+        Debug.Log("Raíces de Luz: escenas construidas");
+    }
+
+    static void PrepararAssets()
+    {
+        // Reimporta cada textura para aplicar los ajustes de ImportadorArte (también a las que ya existían)
+        foreach (string guid in AssetDatabase.FindAssets("t:Texture2D", new[] { "Assets/Art" }))
+        {
+            string ruta = AssetDatabase.GUIDToAssetPath(guid);
+            if (AssetImporter.GetAtPath(ruta) is TextureImporter ti && (ti.textureType != TextureImporterType.Sprite || ti.spriteImportMode != SpriteImportMode.Single))
+            {
+                ti.textureType = TextureImporterType.Sprite;
+                ti.spriteImportMode = SpriteImportMode.Single;
+                ti.SaveAndReimport();
+            }
+        }
+        capaSuelo = LayerMask.NameToLayer("Ground");
+        capaJugador = LayerMask.NameToLayer("Player");
+
+        fuente = AssetDatabase.LoadAssetAtPath<Font>("Assets/Fonts/PixelifySans.ttf");
+        UIFabrica.Fuente = fuente;
+        UIFabrica.SpriteBoton = S("UI/boton");
+        UIFabrica.SpritePanel = S("UI/panel");
+        UIFabrica.SpriteDialogo = S("UI/dialogo");
+        UIFabrica.SpriteBlanco = S("UI/blanco");
+
+        System.IO.Directory.CreateDirectory(Arte + "Materiales");
+        string rutaMat = Arte + "Materiales/Particula.mat";
+        matParticula = AssetDatabase.LoadAssetAtPath<Material>(rutaMat);
+        if (matParticula == null)
+        {
+            matParticula = new Material(Shader.Find("Universal Render Pipeline/2D/Sprite-Unlit-Default"));
+            AssetDatabase.CreateAsset(matParticula, rutaMat);
+        }
+        matParticula.mainTexture = AssetDatabase.LoadAssetAtPath<Texture2D>(Arte + "UI/particula.png");
+        EditorUtility.SetDirty(matParticula);
+
+        string rutaFis = Arte + "Materiales/SinFriccion.physicsMaterial2D";
+        sinFriccion = AssetDatabase.LoadAssetAtPath<PhysicsMaterial2D>(rutaFis);
+        if (sinFriccion == null)
+        {
+            sinFriccion = new PhysicsMaterial2D("SinFriccion") { friction = 0, bounciness = 0 };
+            AssetDatabase.CreateAsset(sinFriccion, rutaFis);
+        }
+        System.IO.Directory.CreateDirectory(Escenas);
+    }
+
+    static Sprite S(string ruta)
+    {
+        string p = Arte + ruta;
+        var s = AssetDatabase.LoadAssetAtPath<Sprite>(p + ".png") ?? AssetDatabase.LoadAssetAtPath<Sprite>(p + ".jpg");
+        if (s == null) Debug.LogError("No se encontró el sprite " + p);
+        return s;
+    }
+
+    static Sprite[] Cuadros(string prefijo, int n) =>
+        Enumerable.Range(0, n).Select(i => S($"Sprites/Lumi/lumi_{prefijo}_{i:00}")).ToArray();
+
+    // ======================================================================================
+    // Piezas comunes
+    // ======================================================================================
+
+    static void NuevaEscena() => EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+
+    static void Guardar(string nombre) => EditorSceneManager.SaveScene(EditorSceneManager.GetActiveScene(), Escenas + nombre + ".unity");
+
+    static Camera Camara(Color fondo, float tamano = 5.6f)
+    {
+        var go = new GameObject("Main Camera", typeof(Camera), typeof(AudioListener));
+        go.tag = "MainCamera";
+        var c = go.GetComponent<Camera>();
+        c.orthographic = true;
+        c.orthographicSize = tamano;
+        c.clearFlags = CameraClearFlags.SolidColor;
+        c.backgroundColor = fondo;
+        go.transform.position = new Vector3(0, 2.5f, -10);
+        return c;
+    }
+
+    static void ConfigurarCapasDeLuz(Light2D luz)
+    {
+        // Que la luz afecte a todas las capas de orden (al crearla por código la lista queda vacía)
+        var campo = typeof(Light2D).GetField("m_ApplyToSortingLayers", BindingFlags.NonPublic | BindingFlags.Instance);
+        campo?.SetValue(luz, SortingLayer.layers.Select(l => l.id).ToArray());
+    }
+
+    static Light2D LuzGlobal(float intensidad, Color color)
+    {
+        var l = new GameObject("Luz global").AddComponent<Light2D>();
+        l.lightType = Light2D.LightType.Global;
+        l.intensity = intensidad;
+        l.color = color;
+        ConfigurarCapasDeLuz(l);
+        return l;
+    }
+
+    static Light2D LuzPunto(Transform padre, Vector3 pos, float radio, float intensidad, Color color)
+    {
+        var go = new GameObject("Luz");
+        go.transform.SetParent(padre, false);
+        go.transform.localPosition = pos;
+        var l = go.AddComponent<Light2D>();
+        l.lightType = Light2D.LightType.Point;
+        l.pointLightOuterRadius = radio;
+        l.pointLightInnerRadius = radio * 0.15f;
+        l.intensity = intensidad;
+        l.color = color;
+        l.falloffIntensity = 0.7f;
+        ConfigurarCapasDeLuz(l);
+        return l;
+    }
+
+    static void SistemaEventos()
+    {
+        new GameObject("EventSystem", typeof(EventSystem), typeof(InputSystemUIInputModule));
+    }
+
+    static void ObjetoEfectos()
+    {
+        var e = new GameObject("Efectos").AddComponent<Efectos>();
+        e.materialParticula = matParticula;
+        e.fuente = fuente;
+    }
+
+    static SpriteRenderer Dibujo(string nombre, Sprite s, Transform padre, Vector3 pos, float escala, int orden, bool espejo = false)
+    {
+        var go = new GameObject(nombre);
+        if (padre != null) go.transform.SetParent(padre, false);
+        go.transform.localPosition = pos;
+        go.transform.localScale = Vector3.one * escala;
+        var r = go.AddComponent<SpriteRenderer>();
+        r.sprite = s;
+        r.sortingOrder = orden;
+        r.flipX = espejo;
+        return r;
+    }
+
+    static ParticleSystem Particulas(string nombre, Transform padre, Vector3 pos, Color a, Color b, float vida, float vel,
+        float tam, float grav, float porSeg, float radio, int orden, Vector3? caja = null)
+    {
+        var go = new GameObject(nombre);
+        if (padre != null) go.transform.SetParent(padre, false);
+        go.transform.localPosition = pos;
+        var ps = go.AddComponent<ParticleSystem>();
+        Efectos.Configurar(ps, matParticula, a, b, vida, vel, tam, grav, true, porSeg, 0, radio, orden);
+        if (caja.HasValue)
+        {
+            var sh = ps.shape;
+            sh.shapeType = ParticleSystemShapeType.Box;
+            sh.scale = caja.Value;
+        }
+        var ruido = ps.noise;
+        ruido.enabled = true;
+        ruido.strength = 0.4f;
+        ruido.frequency = 0.3f;
+        return ps;
+    }
+
+    static ParticleSystem Luciernagas(Transform padre, Vector3 pos, Vector3 caja, float porSeg) =>
+        Particulas("Luciernagas", padre, pos, new Color(0.6f, 1f, 0.45f), new Color(1f, 0.95f, 0.55f), 5f, 0.3f, 0.16f, -0.02f, porSeg, 1, 3, caja);
+
+    /// <summary>Fondo que llena la pantalla de la cámara (con copias en espejo para el parallax).</summary>
+    static Transform Fondo(string nombre, Sprite s, float alto, Vector3 centro, int copias, float factor, int orden)
+    {
+        var capa = new GameObject(nombre).transform;
+        capa.position = centro;
+        float escala = alto / s.bounds.size.y;
+        float ancho = s.bounds.size.x * escala;
+        for (int i = -copias; i <= copias; i++)
+            Dibujo("Copia" + i, s, capa, new Vector3(i * ancho, 0, 0), escala, orden, i % 2 != 0);
+        if (factor > 0)
+        {
+            var p = capa.gameObject.AddComponent<Parallax>();
+            p.factor = factor;
+            p.factorVertical = 0.95f;
+            p.anchoCopia = ancho;
+        }
+        return capa;
+    }
+
+    /// <summary>Texto dentro del mundo (letreros, aviso "E").</summary>
+    static Text TextoMundo(Transform padre, string texto, Vector3 pos, int tam, Vector2 tamPx, Color color, int orden = 30)
+    {
+        var go = new GameObject("Texto", typeof(RectTransform), typeof(Canvas));
+        go.transform.SetParent(padre, false);
+        go.transform.localPosition = pos;
+        var c = go.GetComponent<Canvas>();
+        c.renderMode = RenderMode.WorldSpace;
+        c.sortingOrder = orden;
+        var rt = (RectTransform)go.transform;
+        rt.sizeDelta = tamPx;
+        rt.localScale = Vector3.one * 0.01f;
+        var t = UIFabrica.Texto("T", rt, texto, tam, color, TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), Vector2.zero, tamPx);
+        UIFabrica.Estirar((RectTransform)t.transform);
+        return t;
+    }
+
+    // ======================================================================================
+    // Splash
+    // ======================================================================================
+
+    static void ConstruirSplash()
+    {
+        NuevaEscena();
+        Camara(new Color(0.05f, 0.04f, 0.1f));
+        LuzGlobal(0.9f, new Color(0.9f, 0.9f, 1f));
+        ObjetoEfectos();
+        SistemaEventos();
+        var fondo = Fondo("Fondo", S("Fondos/fondo_nivel1"), 11.4f, new Vector3(0, 2.5f, 0), 0, 0, -100);
+        foreach (var r in fondo.GetComponentsInChildren<SpriteRenderer>()) r.color = new Color(0.55f, 0.55f, 0.7f);
+        Luciernagas(null, new Vector3(0, 2.5f, 0), new Vector3(20, 10, 1), 10);
+
+        var canvas = UIFabrica.Canvas("UI");
+        var c = new Vector2(0.5f, 0.5f);
+        var logo = UIFabrica.Imagen("Logo", canvas.transform, S("UI/logo"), Color.white, c, new Vector2(0, 60), new Vector2(900, 760));
+        var aviso = UIFabrica.Rect("Aviso", canvas.transform, new Vector2(0.5f, 0), new Vector2(0, 90), new Vector2(1000, 80), typeof(CanvasGroup));
+        UIFabrica.Texto("Texto", aviso, "Presiona cualquier tecla", 44, UIFabrica.ColorTexto, TextAnchor.MiddleCenter, c, Vector2.zero, new Vector2(1000, 80));
+        UIFabrica.Texto("Autor", canvas.transform, "Noé Chavero · Creación de Videojuegos", 28, new Color(1, 1, 1, 0.6f),
+            TextAnchor.LowerRight, new Vector2(1, 0), new Vector2(-30, 24), new Vector2(900, 50));
+
+        var sp = new GameObject("Splash").AddComponent<Splash>();
+        sp.logo = (RectTransform)logo.transform;
+        sp.aviso = aviso.GetComponent<CanvasGroup>();
+        Guardar("Splash");
+    }
+
+    // ======================================================================================
+    // Menú principal
+    // ======================================================================================
+
+    static void ConstruirMenu()
+    {
+        NuevaEscena();
+        Camara(new Color(0.05f, 0.04f, 0.1f));
+        LuzGlobal(0.75f, new Color(0.85f, 0.85f, 1f));
+        ObjetoEfectos();
+        SistemaEventos();
+        Fondo("Fondo", S("Fondos/fondo_nivel1"), 11.4f, new Vector3(0, 2.5f, 0), 0, 0, -100);
+        Luciernagas(null, new Vector3(0, 2.5f, 0), new Vector3(20, 10, 1), 14);
+
+        // Lumi y el Abuelo Ceiba de adorno, sobre el piso del fondo
+        var lumi = Dibujo("Lumi", S("Sprites/Lumi/lumi_reposo_00"), null, new Vector3(-6.2f, -1.9f, 0), 1.3f, 10);
+        var anim = lumi.gameObject.AddComponent<AnimadorSprites>();
+        anim.render = lumi;
+        anim.animaciones = new[] { new AnimadorSprites.Animacion { nombre = "reposo", cuadros = Cuadros("reposo", 4), fps = 5 } };
+        LuzPunto(lumi.transform, new Vector3(0, 1.3f, 0), 2.5f, 0.9f, new Color(0.6f, 1f, 0.5f));
+        var ceiba = Dibujo("Ceiba", S("Sprites/Ceiba/ceiba_arbol"), null, new Vector3(-2.2f, -2.6f, 0), 0.95f, 5);
+        LuzPunto(ceiba.transform, new Vector3(0, 4.5f, 0), 6f, 0.8f, new Color(1f, 0.85f, 0.55f));
+        Particulas("Polen", ceiba.transform, new Vector3(0, 5f, 0), new Color(1f, 0.85f, 0.4f), new Color(1f, 0.6f, 0.8f), 4f, 0.4f, 0.14f, 0.05f, 8, 2.5f, 8);
+
+        var canvas = UIFabrica.Canvas("UI");
+        var t = canvas.transform;
+        UIFabrica.Imagen("Logo", t, S("UI/logo"), Color.white, new Vector2(0.72f, 0.5f), new Vector2(0, 250), new Vector2(620, 520))
+            .gameObject.AddComponent<Flotar>().altura = 6f;
+
+        var col = new Vector2(0.72f, 0.5f);
+        var tam = new Vector2(460, 92);
+        var jugar = UIFabrica.Boton("Jugar", t, "Jugar", col, new Vector2(0, -50), tam, 44);
+        var continuar = UIFabrica.Boton("Continuar", t, "Continuar", col, new Vector2(0, -155), tam, 40);
+        var opciones = UIFabrica.Boton("Opciones", t, "Opciones", col, new Vector2(0, -260), tam, 40);
+        var creditos = UIFabrica.Boton("Creditos", t, "Créditos", col, new Vector2(0, -365), tam, 40);
+        var salir = UIFabrica.Boton("Salir", t, "Salir", col, new Vector2(0, -470), tam, 40);
+        UIFabrica.Texto("Version", t, "Avance 1 · Nivel 1 jugable", 26, new Color(1, 1, 1, 0.55f), TextAnchor.LowerLeft,
+            new Vector2(0, 0), new Vector2(24, 20), new Vector2(700, 50));
+
+        var opc = UIFabrica.PanelOpciones(t);
+        var cred = Creditos(t, out var cerrarCred);
+
+        var m = new GameObject("Menu").AddComponent<MenuPrincipal>();
+        m.jugar = jugar; m.continuar = continuar; m.opciones = opciones; m.creditos = creditos; m.salir = salir;
+        m.textoContinuar = continuar.GetComponentInChildren<Text>();
+        m.panelOpciones = opc;
+        m.panelCreditos = cred;
+        m.cerrarCreditos = cerrarCred;
+        Guardar("MenuPrincipal");
+    }
+
+    static GameObject Creditos(Transform padre, out Button cerrar)
+    {
+        var v = UIFabrica.Ventana("PanelCreditos", padre, new Vector2(1250, 880), out var raiz);
+        var c = new Vector2(0.5f, 0.5f);
+        UIFabrica.Texto("Titulo", v, "Créditos", 64, UIFabrica.ColorTitulo, TextAnchor.MiddleCenter, c, new Vector2(0, 360), new Vector2(1100, 90));
+        UIFabrica.Texto("Contenido", v,
+            "<color=#FFE07A>Autor</color>\nNoé Chavero (@SekiroK5): diseño, historia, programación, arte y sonido\n\n" +
+            "<color=#FFE07A>Herramientas</color>\nUnity 6.6 · Google Flow (Nano Banana) para personajes, sprites y fondos · Visual Studio Code · Git y GitHub\n\n" +
+            "<color=#FFE07A>Recursos externos</color>\nFuente Pixelify Sans, de Stefie Justprince (SIL Open Font License 1.1)\n" +
+            "Arte generado con Google Flow a partir de mis descripciones (uso conforme a sus términos)\n" +
+            "Música y efectos: sintetizados por código para este juego\n\n" +
+            "<color=#FFE07A>Materia</color>\nCreación de Videojuegos · Recuperación 1, Unidad 2",
+            32, UIFabrica.ColorTexto, TextAnchor.UpperCenter, c, new Vector2(0, -30), new Vector2(1100, 640));
+        cerrar = UIFabrica.Boton("Cerrar", v, "Volver", c, new Vector2(0, -360), new Vector2(320, 90));
+        return raiz;
+    }
+
+    // ======================================================================================
+    // Nivel 1: El Despertar
+    // ======================================================================================
+
+    static Transform mundo, decoracion, gotas;
+
+    static void ConstruirNivel1()
+    {
+        NuevaEscena();
+        var cam = Camara(new Color(0.07f, 0.06f, 0.13f));
+        LuzGlobal(0.82f, new Color(0.85f, 0.88f, 1f));
+        ObjetoEfectos();
+        SistemaEventos();
+
+        mundo = new GameObject("Mundo").transform;
+        decoracion = new GameObject("Decoracion").transform;
+        gotas = new GameObject("Rocio").transform;
+
+        Fondo("Fondo", S("Fondos/fondo_nivel1"), 12.5f, new Vector3(0, 2.6f, 0), 2, 0.85f, -100);
+        var luc = Luciernagas(cam.transform, new Vector3(0, 0, 10), new Vector3(22, 12, 1), 6);
+        luc.GetComponent<ParticleSystemRenderer>().sortingOrder = 2;
+
+        // ---------- Suelo, charcos y plataformas ----------
+        Suelo(-8f, 20f, 0f);
+        Charco(20f, 23.5f);
+        Suelo(23.5f, 44f, 0f);
+        Charco(44f, 48.5f);
+        Suelo(48.5f, 70f, 1f);
+        Charco(70f, 74f);
+        Suelo(74f, 100f, 0f);
+
+        var troncoTutorial = Plataforma("Tronco tutorial", "plat_tronco_a", 11.5f, 1.4f, 0.21f);
+        Plataforma("Tronco alto", "plat_tronco_b", 22.5f, 4.6f, 0.20f);
+        Plataforma("Roca alta", "plat_roca_a", 26f, 5.3f, 0.05f);
+        Plataforma("Tronco", "plat_tronco_c", 30f, 1.8f, 0.20f);
+        HongoGigante(38f, 0f);
+        Plataforma("Roca", "plat_roca_b", 41.8f, 4.2f, 0.05f);
+        Plataforma("Piedra del charco", "plat_roca_a", 46.2f, 0.9f, 0.05f, 0.75f);
+        Plataforma("Roca muy alta", "plat_roca_b", 57.5f, 6.6f, 0.05f);
+        Plataforma("Tronco muy alto", "plat_tronco_a", 61.5f, 6f, 0.21f);
+        Plataforma("Escalón 1", "plat_tronco_b", 80f, 1.5f, 0.20f);
+        Plataforma("Escalón 2", "plat_tronco_c", 83.8f, 3f, 0.20f);
+        Plataforma("Escalón 3", "plat_roca_a", 87.6f, 4.5f, 0.05f);
+
+        // Paredes invisibles y caída general
+        Pared(-7.5f); Pared(99.5f);
+        var caida = new GameObject("Caida general", typeof(BoxCollider2D), typeof(ZonaCaida));
+        caida.transform.SetParent(mundo, false);
+        caida.transform.position = new Vector3(46, -7, 0);
+        var cc = caida.GetComponent<BoxCollider2D>(); cc.isTrigger = true; cc.size = new Vector2(120, 2);
+
+        // ---------- Rocío (16 gotas, se necesitan 10) ----------
+        var primera = Gota(15.5f, 0.9f);
+        Gota(22.5f, 5.5f); Gota(26f, 6.2f);
+        Gota(27.5f, 0.9f); Gota(30f, 2.7f); Gota(34f, 0.9f);
+        Gota(38f, 3.2f); Gota(41.8f, 5.1f);
+        Gota(46.2f, 1.9f);
+        Gota(57.5f, 7.5f); Gota(61.5f, 6.9f); Gota(65f, 1.9f); Gota(68f, 1.9f);
+        Gota(80f, 2.4f); Gota(83.8f, 3.9f); Gota(87.6f, 5.4f);
+
+        // ---------- Flores, brotes y letreros ----------
+        var florTutorial = Flor(19f, 0f);
+        Flor(35.5f, 0f);
+        Flor(55f, 1f);
+        Flor(91f, 0f);
+        Brote(25f, 0f);
+        Brote(50.5f, 1f);
+        Brote(76f, 0f);
+
+        Letrero(2.5f, 0f, "A / D\ncaminar");
+        Letrero(8.8f, 0f, "ESPACIO\nsaltar");
+        Letrero(17.2f, 0f, "E\ndespertar");
+
+        var objetivoMover = new GameObject("Objetivo: caminar").transform;
+        objetivoMover.SetParent(mundo, false);
+        objetivoMover.position = new Vector3(6.5f, 0.6f, 0);
+        Dibujo("Hongos de luz", S("Sprites/Plataformas/plat_hongos_luz_a"), objetivoMover, new Vector3(0, -0.35f, 0), 1.1f, 8);
+        LuzPunto(objetivoMover, new Vector3(0, 0, 0), 2.2f, 1f, new Color(0.5f, 1f, 0.9f));
+
+        Decorar();
+
+        // ---------- Abuelo Ceiba (meta) ----------
+        var ceiba = new GameObject("Abuelo Ceiba (meta)").transform;
+        ceiba.SetParent(mundo, false);
+        ceiba.position = new Vector3(95.5f, 0, 0);
+        var arbol = Dibujo("Arbol", S("Sprites/Ceiba/ceiba_dormido"), ceiba, Vector3.zero, 1.05f, 6);
+        var luzCeiba = LuzPunto(ceiba, new Vector3(0, 4f, 0), 8f, 0.2f, new Color(1f, 0.85f, 0.55f));
+        var polen = Particulas("Polen", ceiba, new Vector3(0, 5.5f, 0), new Color(1f, 0.85f, 0.4f), new Color(1f, 0.6f, 0.8f), 4f, 0.6f, 0.2f, 0.05f, 25, 2.8f, 9);
+        var meta = ceiba.gameObject.AddComponent<MetaCeiba>();
+        var mc = ceiba.gameObject.AddComponent<BoxCollider2D>();
+        mc.isTrigger = true; mc.size = new Vector2(4.5f, 3f); mc.offset = new Vector2(-0.5f, 1.5f);
+        meta.arbol = arbol;
+        meta.dormido = S("Sprites/Ceiba/ceiba_dormido");
+        meta.despierto = S("Sprites/Ceiba/ceiba_arbol");
+        meta.luz = luzCeiba;
+        meta.polen = polen;
+
+        // ---------- Lumi ----------
+        var lumi = CrearLumi(new Vector3(0, 0.05f, 0));
+
+        // ---------- Cámara ----------
+        var seg = cam.gameObject.AddComponent<CamaraSeguir>();
+        seg.objetivo = lumi.transform;
+        seg.limiteIzquierdo = -7.5f; seg.limiteDerecho = 99.5f; seg.limiteInferior = 1.8f; seg.limiteSuperior = 12f;
+        cam.transform.position = new Vector3(0, 2.5f, -10);
+
+        // ---------- Flecha de objetivo ----------
+        var flecha = Dibujo("Flecha objetivo", S("UI/flecha"), null, Vector3.zero, 0.7f, 50);
+        var ind = flecha.gameObject.AddComponent<IndicadorObjetivo>();
+        ind.render = flecha;
+
+        // ---------- Interfaz y controlador ----------
+        var nivel = new GameObject("ControladorNivel").AddComponent<ControladorNivel>();
+        nivel.numeroNivel = 1;
+        nivel.nombreNivel = "El Despertar";
+        nivel.lumi = lumi;
+        nivel.musica = Tema.Bosque;
+        var tutorial = nivel.gameObject.AddComponent<TutorialNivel1>();
+        ConstruirInterfazNivel(nivel, tutorial, "Nivel 1 · El Despertar");
+
+        tutorial.lumi = lumi;
+        tutorial.objetivoMover = objetivoMover;
+        tutorial.troncoSalto = troncoTutorial;
+        tutorial.primeraGota = primera.transform;
+        tutorial.florTutorial = florTutorial;
+        tutorial.meta = ceiba;
+        tutorial.indicador = ind;
+        meta.tutorial = tutorial;
+
+        Guardar("Nivel1");
+    }
+
+    static ControlLumi CrearLumi(Vector3 pos)
+    {
+        var go = new GameObject("Lumi");
+        go.layer = capaJugador;
+        go.transform.position = pos;
+        var rb = go.AddComponent<Rigidbody2D>();
+        rb.gravityScale = 3.2f;
+        rb.freezeRotation = true;
+        rb.interpolation = RigidbodyInterpolation2D.Interpolate;
+        rb.collisionDetectionMode = CollisionDetectionMode2D.Continuous;
+        var col = go.AddComponent<CapsuleCollider2D>();
+        col.size = new Vector2(0.72f, 1.1f);
+        col.offset = new Vector2(0, 0.57f);
+        col.sharedMaterial = sinFriccion;
+
+        var visual = new GameObject("Visual").transform;
+        visual.SetParent(go.transform, false);
+        var sr = Dibujo("Sprite", S("Sprites/Lumi/lumi_reposo_00"), visual, Vector3.zero, 1f, 20);
+        var anim = sr.gameObject.AddComponent<AnimadorSprites>();
+        anim.render = sr;
+        anim.animaciones = new[]
+        {
+            new AnimadorSprites.Animacion { nombre = "reposo", cuadros = Cuadros("reposo", 4), fps = 6 },
+            new AnimadorSprites.Animacion { nombre = "caminar", cuadros = Cuadros("caminar", 4), fps = 10 },
+            new AnimadorSprites.Animacion { nombre = "salto", cuadros = Cuadros("salto", 4), fps = 10, bucle = false },
+            new AnimadorSprites.Animacion { nombre = "lanzar", cuadros = Cuadros("lanzar", 3), fps = 12, bucle = false },
+            new AnimadorSprites.Animacion { nombre = "feliz", cuadros = Cuadros("feliz", 1), fps = 1 },
+        };
+        LuzPunto(go.transform, new Vector3(0, 1.2f, 0), 3f, 0.7f, new Color(0.6f, 1f, 0.5f));
+        var brillo = Particulas("Chispas del brote", go.transform, new Vector3(0, 1.25f, 0), new Color(0.6f, 1f, 0.45f), new Color(1f, 1f, 0.6f), 1f, 0.4f, 0.1f, -0.05f, 4, 0.15f, 21);
+        brillo.GetComponent<ParticleSystemRenderer>().sortingOrder = 21;
+
+        var c = go.AddComponent<ControlLumi>();
+        c.animador = anim;
+        c.visual = visual;
+        c.capaSuelo = 1 << capaSuelo;
+        return c;
+    }
+
+    // ---------- Construcción del mundo ----------
+
+    static void Suelo(float x0, float x1, float y)
+    {
+        var suelo = new GameObject($"Suelo {x0:0}-{x1:0}").transform;
+        suelo.SetParent(mundo, false);
+        suelo.gameObject.layer = capaSuelo;
+        var col = suelo.gameObject.AddComponent<BoxCollider2D>();
+        col.size = new Vector2(x1 - x0, 4f);
+        col.offset = new Vector2((x0 + x1) / 2, y - 2f);
+        col.sharedMaterial = sinFriccion;
+
+        var izq = S("Sprites/Plataformas/plat_suelo_izq");
+        var med = S("Sprites/Plataformas/plat_suelo_medio");
+        var der = S("Sprites/Plataformas/plat_suelo_der");
+        Pieza(suelo, izq, x0 + izq.bounds.size.x / 2 - 0.05f, y, 0.18f, 11);
+        Pieza(suelo, der, x1 - der.bounds.size.x / 2 + 0.05f, y, 0.17f, 11);
+        float inicio = x0 + izq.bounds.size.x - 0.15f, fin = x1 - der.bounds.size.x + 0.15f;
+        float w = med.bounds.size.x - 0.12f;
+        int n = Mathf.Max(1, Mathf.CeilToInt((fin - inicio) / w));
+        float paso = (fin - inicio) / n;
+        for (int i = 0; i < n; i++) Pieza(suelo, med, inicio + paso * (i + 0.5f), y, 0.10f, 10, (paso + 0.12f) / med.bounds.size.x);
+
+        // Relleno de tierra oscura debajo de las piezas
+        float altoPieza = med.bounds.size.y;
+        var tierra = Dibujo("Tierra", S("UI/blanco"), suelo, Vector3.zero, 1, 9);
+        tierra.color = new Color(0.1f, 0.07f, 0.11f);
+        float top = y - altoPieza * 0.8f;
+        tierra.transform.position = new Vector3((x0 + x1) / 2, (top - 12f) / 2, 0);
+        tierra.transform.localScale = new Vector3((x1 - x0 - 0.5f) / tierra.sprite.bounds.size.x, (top + 12f) / tierra.sprite.bounds.size.y, 1);
+    }
+
+    static void Pieza(Transform padre, Sprite s, float x, float ySuperficie, float lineaPasto, int orden, float escalaX = 1)
+    {
+        float h = s.bounds.size.y;
+        var r = Dibujo(s.name, s, padre, Vector3.zero, 1, orden);
+        r.transform.position = new Vector3(x, ySuperficie + lineaPasto * h - h / 2 + 0.05f, 0);
+        r.transform.localScale = new Vector3(escalaX, 1, 1);
+    }
+
+    static void Charco(float x0, float x1)
+    {
+        var ch = new GameObject($"Charco {x0:0}-{x1:0}").transform;
+        ch.SetParent(mundo, false);
+        float cx = (x0 + x1) / 2, ancho = x1 - x0;
+        var agua = Dibujo("Agua", S("Sprites/Plataformas/plat_charco_b"), ch, new Vector3(cx, -1.6f, 0), 1, 8);
+        agua.transform.localScale = new Vector3((ancho + 0.8f) / agua.sprite.bounds.size.x, 1.2f, 1);
+        var tierra = Dibujo("Fondo del charco", S("UI/blanco"), ch, new Vector3(cx, -7.5f, 0), 1, 7);
+        tierra.color = new Color(0.1f, 0.07f, 0.11f);
+        tierra.transform.localScale = new Vector3((ancho + 0.6f) / tierra.sprite.bounds.size.x, 11.5f / tierra.sprite.bounds.size.y, 1);
+        var zona = new GameObject("Zona de caida", typeof(BoxCollider2D), typeof(ZonaCaida));
+        zona.transform.SetParent(ch, false);
+        zona.transform.position = new Vector3(cx, -1.8f, 0);
+        var c = zona.GetComponent<BoxCollider2D>(); c.isTrigger = true; c.size = new Vector2(ancho + 0.4f, 1.2f);
+        Particulas("Burbujas", ch, new Vector3(cx, -1.3f, 0), new Color(0.4f, 0.5f, 0.6f, 0.6f), new Color(0.5f, 0.7f, 0.6f, 0.5f), 1.5f, 0.3f, 0.12f, -0.1f, 3, ancho * 0.4f, 9);
+    }
+
+    static Collider2D Plataforma(string nombre, string sprite, float x, float ySuperficie, float lineaPasto, float escala = 1f)
+    {
+        var s = S("Sprites/Plataformas/" + sprite);
+        float h = s.bounds.size.y * escala, w = s.bounds.size.x * escala;
+        var r = Dibujo(nombre, s, mundo, Vector3.zero, escala, 12);
+        float arriba = h / 2 - lineaPasto * h;
+        r.transform.position = new Vector3(x, ySuperficie - arriba, 0);
+        r.gameObject.layer = capaSuelo;
+        var col = r.gameObject.AddComponent<BoxCollider2D>();
+        col.size = new Vector2(w * 0.86f, 0.35f) / escala;
+        col.offset = new Vector2(0, arriba - 0.175f) / escala;
+        col.usedByEffector = true;
+        col.sharedMaterial = sinFriccion;
+        var ef = r.gameObject.AddComponent<PlatformEffector2D>();
+        ef.useOneWay = true;
+        ef.surfaceArc = 150;
+        return col;
+    }
+
+    static void HongoGigante(float x, float ySuelo)
+    {
+        var s = S("Sprites/Plataformas/plat_hongo_gigante");
+        float escala = 1.25f;
+        var r = Dibujo("Hongo gigante", s, mundo, Vector3.zero, escala, 12);
+        float h = s.bounds.size.y * escala;
+        r.transform.position = new Vector3(x, ySuelo + h / 2 - 0.1f, 0);
+        r.gameObject.layer = capaSuelo;
+        var col = r.gameObject.AddComponent<BoxCollider2D>();
+        float arriba = h / 2 - 0.12f * h;
+        col.size = new Vector2(s.bounds.size.x * 0.85f, 0.35f);
+        col.offset = new Vector2(0, (arriba - 0.175f) / escala);
+        col.usedByEffector = true;
+        var ef = r.gameObject.AddComponent<PlatformEffector2D>();
+        ef.useOneWay = true; ef.surfaceArc = 150;
+        LuzPunto(r.transform, new Vector3(0, 0.3f, 0), 2.5f, 0.5f, new Color(0.7f, 0.9f, 1f));
+    }
+
+    static void Pared(float x)
+    {
+        var p = new GameObject("Pared", typeof(BoxCollider2D));
+        p.transform.SetParent(mundo, false);
+        p.transform.position = new Vector3(x, 10, 0);
+        p.GetComponent<BoxCollider2D>().size = new Vector2(1, 40);
+    }
+
+    static Rocio Gota(float x, float y)
+    {
+        var go = new GameObject("Gota de rocio");
+        go.transform.SetParent(gotas, false);
+        go.transform.position = new Vector3(x, y, 0);
+        var col = go.AddComponent<CircleCollider2D>();
+        col.isTrigger = true; col.radius = 0.45f;
+        var sr = Dibujo("Sprite", S("Sprites/Objetos/obj_rocio"), go.transform, new Vector3(0, -0.35f, 0), 0.45f, 15);
+        var f = sr.gameObject.AddComponent<Flotar>();
+        f.altura = 0.12f; f.pulso = 0.05f;
+        LuzPunto(go.transform, Vector3.zero, 1.4f, 0.8f, new Color(0.45f, 0.75f, 1f));
+        return go.AddComponent<Rocio>();
+    }
+
+    static FlorDormida Flor(float x, float ySuelo)
+    {
+        var go = new GameObject("Flor dormida");
+        go.transform.SetParent(mundo, false);
+        go.transform.position = new Vector3(x, ySuelo, 0);
+        var sr = Dibujo("Sprite", S("Sprites/Objetos/obj_flor_dormida"), go.transform, new Vector3(0, -0.05f, 0), 0.75f, 14);
+        var flor = go.AddComponent<FlorDormida>();
+        flor.render = sr;
+        flor.dormida = S("Sprites/Objetos/obj_flor_dormida");
+        flor.media = S("Sprites/Objetos/obj_flor_media");
+        flor.abierta = S("Sprites/Objetos/obj_flor_abierta");
+        flor.luz = LuzPunto(go.transform, new Vector3(0, 1f, 0), 2.6f, 0f, new Color(1f, 0.55f, 0.8f));
+
+        var tramp = new GameObject("Trampolin");
+        tramp.transform.SetParent(go.transform, false);
+        tramp.transform.localPosition = new Vector3(0, 1.15f, 0);
+        tramp.layer = capaSuelo;
+        var tc = tramp.AddComponent<BoxCollider2D>();
+        tc.size = new Vector2(1.3f, 0.3f); tc.offset = new Vector2(0, -0.15f);
+        tc.usedByEffector = true;
+        var ef = tramp.AddComponent<PlatformEffector2D>();
+        ef.useOneWay = true; ef.surfaceArc = 160;
+        var t = tramp.AddComponent<Trampolin>();
+        t.visual = sr.transform;
+        flor.trampolin = tramp;
+
+        flor.aviso = AvisoTecla(go.transform, new Vector3(0, 2.1f, 0), "E");
+        return flor;
+    }
+
+    static GameObject AvisoTecla(Transform padre, Vector3 pos, string tecla)
+    {
+        var go = new GameObject("Aviso " + tecla);
+        go.transform.SetParent(padre, false);
+        go.transform.localPosition = pos;
+        var fondo = Dibujo("Tecla", S("UI/boton"), go.transform, Vector3.zero, 1, 29);
+        fondo.drawMode = SpriteDrawMode.Sliced;
+        fondo.size = new Vector2(0.75f, 0.75f);
+        TextoMundo(go.transform, tecla, new Vector3(0, 0.02f, 0), 52, new Vector2(80, 80), UIFabrica.ColorDorado);
+        go.AddComponent<Flotar>().altura = 0.08f;
+        return go;
+    }
+
+    static void Brote(float x, float ySuelo)
+    {
+        var go = new GameObject("Brote (punto de control)");
+        go.transform.SetParent(mundo, false);
+        go.transform.position = new Vector3(x, ySuelo, 0);
+        var sr = Dibujo("Sprite", S("Sprites/Objetos/obj_brote_apagado"), go.transform, new Vector3(0, -0.05f, 0), 0.6f, 13);
+        var col = go.AddComponent<BoxCollider2D>();
+        col.isTrigger = true; col.size = new Vector2(1f, 2.5f); col.offset = new Vector2(0, 1.2f);
+        var cp = go.AddComponent<Checkpoint>();
+        cp.render = sr;
+        cp.apagado = S("Sprites/Objetos/obj_brote_apagado");
+        cp.encendido = S("Sprites/Objetos/obj_brote_encendido");
+        cp.luz = LuzPunto(go.transform, new Vector3(0, 0.6f, 0), 2.2f, 1f, new Color(0.55f, 1f, 0.45f));
+    }
+
+    static void Letrero(float x, float ySuelo, string texto)
+    {
+        var s = S("Sprites/Plataformas/plat_letrero");
+        var r = Dibujo("Letrero", s, decoracion, Vector3.zero, 0.95f, 8);
+        float h = s.bounds.size.y * 0.95f;
+        r.transform.position = new Vector3(x, ySuelo + h / 2 - 0.15f, 0);
+        TextoMundo(r.transform, texto, new Vector3(0, 0.28f, 0), 26, new Vector2(125, 75), new Color(1f, 0.95f, 0.8f), 9);
+    }
+
+    static void Decorar()
+    {
+        var rnd = new System.Random(5);
+        string[] plantas = { "plat_pasto_a", "plat_pasto_b", "plat_pasto_c", "plat_flores_rosas", "plat_flores_azules", "plat_arbusto_rojo", "plat_arbusto_azul", "plat_hongos_luz_a", "plat_hongos_luz_b" };
+        var tramos = new (float x0, float x1, float y)[] { (-7, 19, 0), (24.5f, 43, 0), (49.5f, 69, 1), (75, 92, 0) };
+        foreach (var t in tramos)
+        {
+            for (float x = t.x0; x < t.x1; x += 1.2f + (float)rnd.NextDouble() * 1.6f)
+            {
+                string nombre = plantas[rnd.Next(plantas.Length)];
+                var s = S("Sprites/Plataformas/" + nombre);
+                bool delante = rnd.NextDouble() < 0.3;
+                float esc = 0.6f + (float)rnd.NextDouble() * 0.35f;
+                var r = Dibujo(nombre, s, decoracion, Vector3.zero, esc, delante ? 25 : 9, rnd.NextDouble() < 0.5);
+                r.transform.position = new Vector3(x, t.y + s.bounds.size.y * esc * 0.45f - 0.05f, 0);
+                if (delante) r.color = new Color(0.75f, 0.75f, 0.85f);
+                if (nombre.Contains("hongos_luz")) LuzPunto(r.transform, Vector3.zero, 1.4f, 0.6f, new Color(0.5f, 1f, 0.9f));
+            }
+        }
+        // Enredaderas que cuelgan de las plataformas altas
+        foreach (var (x, y) in new[] { (22.5f, 4.4f), (61.5f, 5.8f), (83.8f, 2.8f) })
+        {
+            var s = S("Sprites/Plataformas/plat_enredadera_b");
+            var r = Dibujo("Enredadera", s, decoracion, Vector3.zero, 0.8f, 11);
+            r.transform.position = new Vector3(x + 0.6f, y - s.bounds.size.y * 0.4f, 0);
+        }
+    }
+
+    // ---------- Interfaz del nivel (HUD, misiones, diálogo y paneles) ----------
+
+    static void ConstruirInterfazNivel(ControladorNivel nivel, TutorialNivel1 tutorial, string titulo)
+    {
+        var canvas = UIFabrica.Canvas("UI");
+        var t = canvas.transform;
+
+        // HUD arriba a la izquierda: rocío y puntaje
+        var hud = UIFabrica.Imagen("HUD", t, UIFabrica.SpritePanel, Color.white, new Vector2(0, 1), new Vector2(24, -24), new Vector2(420, 150), true);
+        UIFabrica.Imagen("Icono rocio", hud.transform, S("Sprites/Objetos/obj_rocio"), Color.white, new Vector2(0, 1), new Vector2(28, -18), new Vector2(54, 76));
+        nivel.textoGotas = UIFabrica.Texto("Gotas", hud.transform, "0", 52, new Color(0.65f, 0.88f, 1f), TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(100, -16), new Vector2(150, 80));
+        nivel.textoPuntaje = UIFabrica.Texto("Puntaje", hud.transform, "Puntaje: 0", 34, UIFabrica.ColorDorado, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(28, -92), new Vector2(380, 50));
+
+        // Arriba a la derecha: tiempo y pausa
+        nivel.textoTiempo = UIFabrica.Texto("Tiempo", t, "0:00", 44, UIFabrica.ColorTexto, TextAnchor.MiddleRight, new Vector2(1, 1), new Vector2(-150, -40), new Vector2(200, 70));
+        nivel.botonPausa = UIFabrica.Boton("Pausa", t, "II", new Vector2(1, 1), new Vector2(-28, -28), new Vector2(96, 96), 44);
+        UIFabrica.Texto("Ayuda pausa", t, "Esc: pausa", 24, new Color(1, 1, 1, 0.55f), TextAnchor.MiddleRight, new Vector2(1, 1), new Vector2(-28, -134), new Vector2(300, 40));
+
+        // Misión arriba al centro
+        var mision = UIFabrica.Imagen("Mision", t, UIFabrica.SpritePanel, Color.white, new Vector2(0.5f, 1), new Vector2(0, -24), new Vector2(820, 170), true);
+        var c = new Vector2(0.5f, 0.5f);
+        tutorial.panelMision = (RectTransform)mision.transform;
+        tutorial.textoNumero = UIFabrica.Texto("Numero", mision.transform, titulo, 28, UIFabrica.ColorDorado, TextAnchor.MiddleCenter, c, new Vector2(0, 50), new Vector2(780, 40));
+        tutorial.textoMision = UIFabrica.Texto("Mision", mision.transform, "", 44, UIFabrica.ColorTitulo, TextAnchor.MiddleCenter, c, new Vector2(0, 0), new Vector2(780, 60));
+        tutorial.textoProgreso = UIFabrica.Texto("Progreso", mision.transform, "", 30, new Color(0.65f, 0.88f, 1f), TextAnchor.MiddleCenter, c, new Vector2(0, -50), new Vector2(780, 40));
+
+        // Diálogo del Abuelo Ceiba abajo
+        var dlg = UIFabrica.Rect("Dialogo Ceiba", t, new Vector2(0.5f, 0), new Vector2(60, 24), new Vector2(1320, 230), typeof(CanvasGroup));
+        dlg.GetComponent<CanvasGroup>().blocksRaycasts = false;
+        var caja = UIFabrica.Imagen("Caja", dlg, UIFabrica.SpriteDialogo, Color.white, c, Vector2.zero, new Vector2(1320, 230), true);
+        UIFabrica.Estirar((RectTransform)caja.transform);
+        var marco = UIFabrica.Imagen("Marco retrato", dlg, UIFabrica.SpriteDialogo, new Color(0.45f, 0.3f, 0.2f), new Vector2(0, 0.5f), new Vector2(-150, 30), new Vector2(250, 310), true);
+        var retrato = UIFabrica.Imagen("Retrato", marco.transform, S("Sprites/Ceiba/ceiba_retrato"), Color.white, c, Vector2.zero, new Vector2(220, 280));
+        var nombre = UIFabrica.Texto("Nombre", dlg, "Abuelo Ceiba", 34, new Color(0.45f, 0.25f, 0.1f), TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(130, -18), new Vector2(600, 50), false);
+        var texto = UIFabrica.Texto("Texto", dlg, "", 34, new Color(0.18f, 0.12f, 0.1f), TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(130, -68), new Vector2(1150, 150), false);
+        var d = dlg.gameObject.AddComponent<DialogoCeiba>();
+        d.grupo = dlg.GetComponent<CanvasGroup>(); d.texto = texto; d.nombre = nombre; d.retrato = (RectTransform)retrato.transform;
+        tutorial.dialogo = d;
+
+        // Pausa
+        var vp = UIFabrica.Ventana("PanelPausa", t, new Vector2(700, 720), out var raizPausa);
+        UIFabrica.Texto("Titulo", vp, "Pausa", 72, UIFabrica.ColorTitulo, TextAnchor.MiddleCenter, c, new Vector2(0, 260), new Vector2(600, 100));
+        var tb = new Vector2(480, 92);
+        nivel.pausaReanudar = UIFabrica.Boton("Reanudar", vp, "Reanudar", c, new Vector2(0, 120), tb);
+        nivel.pausaReiniciar = UIFabrica.Boton("Reiniciar", vp, "Reiniciar nivel", c, new Vector2(0, 10), tb);
+        nivel.pausaOpciones = UIFabrica.Boton("Opciones", vp, "Opciones", c, new Vector2(0, -100), tb);
+        nivel.pausaMenu = UIFabrica.Boton("Menu", vp, "Salir al menú", c, new Vector2(0, -210), tb);
+        UIFabrica.Texto("Controles", vp, "A/D caminar · Espacio saltar · E interactuar", 24, new Color(1, 1, 1, 0.6f), TextAnchor.MiddleCenter, c, new Vector2(0, -305), new Vector2(660, 40));
+        nivel.panelPausa = raizPausa;
+
+        // Fin del nivel
+        var vf = UIFabrica.Ventana("PanelFin", t, new Vector2(1100, 800), out var raizFin);
+        nivel.finTitulo = UIFabrica.Texto("Titulo", vf, "¡Nivel completado!", 72, UIFabrica.ColorTitulo, TextAnchor.MiddleCenter, c, new Vector2(0, 310), new Vector2(1000, 100));
+        UIFabrica.Imagen("Lumi feliz", vf, S("Sprites/Lumi/lumi_feliz_00"), Color.white, c, new Vector2(-380, 120), new Vector2(200, 180));
+        nivel.finPuntaje = UIFabrica.Texto("Puntaje", vf, "", 44, UIFabrica.ColorDorado, TextAnchor.MiddleLeft, c, new Vector2(80, 180), new Vector2(700, 60));
+        nivel.finTiempo = UIFabrica.Texto("Tiempo", vf, "", 40, UIFabrica.ColorTexto, TextAnchor.MiddleLeft, c, new Vector2(80, 115), new Vector2(700, 60));
+        nivel.finMejor = UIFabrica.Texto("Mejor", vf, "", 36, new Color(0.65f, 0.88f, 1f), TextAnchor.MiddleLeft, c, new Vector2(80, 50), new Vector2(700, 60));
+        nivel.finMensaje = UIFabrica.Texto("Mensaje", vf, "", 32, UIFabrica.ColorTexto, TextAnchor.MiddleCenter, c, new Vector2(0, -80), new Vector2(950, 140));
+        nivel.finSiguiente = UIFabrica.Boton("Siguiente", vf, "Siguiente nivel", c, new Vector2(0, -215), new Vector2(520, 96), 42);
+        nivel.finRepetir = UIFabrica.Boton("Repetir", vf, "Repetir", c, new Vector2(-200, -330), new Vector2(360, 84), 36);
+        nivel.finMenu = UIFabrica.Boton("Menu", vf, "Menú", c, new Vector2(200, -330), new Vector2(360, 84), 36);
+        nivel.panelFin = raizFin;
+
+        // Game Over (existe en todos los niveles; en el Nivel 1 ninguna regla lo activa)
+        var vg = UIFabrica.Ventana("PanelGameOver", t, new Vector2(900, 600), out var raizGO);
+        UIFabrica.Texto("Titulo", vg, "La Marchitez ganó esta vez", 56, new Color(0.85f, 0.7f, 1f), TextAnchor.MiddleCenter, c, new Vector2(0, 200), new Vector2(820, 90));
+        nivel.gameOverMensaje = UIFabrica.Texto("Mensaje", vg, "", 34, UIFabrica.ColorTexto, TextAnchor.MiddleCenter, c, new Vector2(0, 60), new Vector2(800, 140));
+        nivel.gameOverReintentar = UIFabrica.Boton("Reintentar", vg, "Reintentar", c, new Vector2(0, -90), new Vector2(460, 92));
+        nivel.gameOverMenu = UIFabrica.Boton("Menu", vg, "Volver al menú", c, new Vector2(0, -200), new Vector2(460, 92));
+        nivel.panelGameOver = raizGO;
+
+        nivel.panelOpciones = UIFabrica.PanelOpciones(t);
+    }
+
+    // ======================================================================================
+    // Próximamente (niveles que llegan en los siguientes avances)
+    // ======================================================================================
+
+    static void ConstruirProximamente()
+    {
+        NuevaEscena();
+        Camara(new Color(0.05f, 0.04f, 0.1f));
+        LuzGlobal(0.6f, new Color(0.8f, 0.8f, 1f));
+        ObjetoEfectos();
+        SistemaEventos();
+        var fondo = Fondo("Fondo", S("Fondos/fondo_nivel1"), 11.4f, new Vector3(0, 2.5f, 0), 0, 0, -100);
+        foreach (var r in fondo.GetComponentsInChildren<SpriteRenderer>()) r.color = new Color(0.5f, 0.5f, 0.6f);
+        Luciernagas(null, new Vector3(0, 2.5f, 0), new Vector3(20, 10, 1), 8);
+        var esp = Dibujo("Espora", S("Sprites/Objetos/obj_espora"), null, new Vector3(4.5f, 3.5f, 0), 0.9f, 10);
+        esp.gameObject.AddComponent<Flotar>().altura = 0.3f;
+
+        var canvas = UIFabrica.Canvas("UI");
+        var c = new Vector2(0.5f, 0.5f);
+        UIFabrica.Texto("Titulo", canvas.transform, "Nivel 2 · La Plaga", 76, UIFabrica.ColorTitulo, TextAnchor.MiddleCenter, c, new Vector2(-250, 170), new Vector2(1200, 110));
+        UIFabrica.Texto("Texto", canvas.transform,
+            "Las esporas de la Marchitez se disfrazan de lo que las plantas necesitan.\nEste nivel llega en el siguiente avance del proyecto.",
+            36, UIFabrica.ColorTexto, TextAnchor.MiddleCenter, c, new Vector2(-250, 20), new Vector2(1200, 160));
+        var volver = UIFabrica.Boton("Volver", canvas.transform, "Volver al menú", c, new Vector2(-250, -160), new Vector2(480, 96));
+        new GameObject("Proximamente").AddComponent<Proximamente>().volver = volver;
+        Guardar("Proximamente");
+    }
+}

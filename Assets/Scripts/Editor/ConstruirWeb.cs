@@ -1,0 +1,36 @@
+using System.IO;
+using System.Linq;
+using UnityEditor;
+using UnityEngine;
+
+/// <summary>
+/// Menú Raíces de Luz > Construir WebGL (itch.io). Genera el juego para navegador en Builds/WebGL con los ajustes que
+/// funcionan en itch.io: Gzip con descompresión en el navegador y sin caché de datos (con caché, itch.io deja la
+/// carga detenida en 90 %).
+/// En consola (Unity cerrado): Unity -batchmode -quit -projectPath . -executeMethod ConstruirWeb.Construir
+/// </summary>
+public static class ConstruirWeb
+{
+    public const string Carpeta = "Builds/WebGL";
+
+    [MenuItem("Raices de Luz/Construir WebGL (itch.io)")]
+    public static void Construir()
+    {
+        if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.WebGL)
+            EditorUserBuildSettings.SwitchActiveBuildTarget(BuildTargetGroup.WebGL, BuildTarget.WebGL);
+
+        PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Gzip;
+        PlayerSettings.WebGL.decompressionFallback = true;
+        PlayerSettings.WebGL.dataCaching = false;
+        PlayerSettings.WebGL.template = "APPLICATION:Default";
+        PlayerSettings.defaultWebScreenWidth = 1280;
+        PlayerSettings.defaultWebScreenHeight = 720;
+        PlayerSettings.runInBackground = true;
+
+        string[] escenas = EditorBuildSettings.scenes.Where(e => e.enabled).Select(e => e.path).ToArray();
+        if (Directory.Exists(Carpeta)) Directory.Delete(Carpeta, true);
+        var r = BuildPipeline.BuildPlayer(escenas, Carpeta, BuildTarget.WebGL, BuildOptions.None).summary;
+        Debug.Log($"WebGL: {r.result}, {r.totalSize / (1024 * 1024)} MB, {r.totalErrors} errores, escenas: {string.Join(", ", escenas)}");
+        if (Application.isBatchMode && r.result != UnityEditor.Build.Reporting.BuildResult.Succeeded) EditorApplication.Exit(1);
+    }
+}
