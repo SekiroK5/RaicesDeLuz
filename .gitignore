@@ -36,3 +36,6 @@ crashlytics-build.properties
 
 # Temporales de Gradle/CMake del build de Android
 .utmp/
+
+# Configuración local de herramientas
+.claude/
