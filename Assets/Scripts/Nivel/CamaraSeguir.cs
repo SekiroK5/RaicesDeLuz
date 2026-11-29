@@ -1,23 +1,35 @@
 using UnityEngine;
 
-/// <summary>Cámara que sigue a Lumi con suavidad, mira un poco hacia donde camina y no se sale del nivel.</summary>
+/// <summary>
+/// Cámara que sigue a Lumi con suavidad y mira un poco hacia donde camina. En vertical no sigue cada salto: se
+/// acomoda a la altura donde Lumi aterriza, y solo la persigue si se acerca demasiado al borde de la pantalla.
+/// Nunca se sale de los límites del nivel.
+/// </summary>
 public class CamaraSeguir : MonoBehaviour
 {
     public Transform objetivo;
     public float suavidad = 5f;
+    public float suavidadVertical = 3f;
     public float adelanto = 1.8f;
     public float alturaExtra = 1.6f;
+    public float margenVertical = 2.6f;
     public float limiteIzquierdo = -5f;
     public float limiteDerecho = 200f;
     public float limiteInferior = 1.5f;
     public float limiteSuperior = 20f;
-    float adelantoActual;
-    float xAnterior;
+
+    Camera cam;
+    ControlLumi lumi;
+    float adelantoActual, xAnterior, yBase;
 
     void Start()
     {
-        if (objetivo != null) transform.position = Destino(0);
-        xAnterior = objetivo != null ? objetivo.position.x : 0;
+        cam = GetComponent<Camera>();
+        if (objetivo == null) return;
+        lumi = objetivo.GetComponent<ControlLumi>();
+        xAnterior = objetivo.position.x;
+        yBase = objetivo.position.y;
+        transform.position = Destino(0);
     }
 
     void LateUpdate()
@@ -26,15 +38,26 @@ public class CamaraSeguir : MonoBehaviour
         float dx = objetivo.position.x - xAnterior;
         xAnterior = objetivo.position.x;
         if (Mathf.Abs(dx) > 0.001f) adelantoActual = Mathf.Lerp(adelantoActual, Mathf.Sign(dx) * adelanto, Time.deltaTime * 2f);
-        transform.position = Vector3.Lerp(transform.position, Destino(adelantoActual), Time.deltaTime * suavidad);
+
+        // Altura de referencia: donde Lumi está parada, o donde esté si se aleja mucho de esa altura
+        float y = objetivo.position.y;
+        if (lumi == null || lumi.EnSuelo) yBase = y;
+        else if (y > yBase + margenVertical) yBase = y - margenVertical;
+        else if (y < yBase - margenVertical * 0.6f) yBase = y + margenVertical * 0.6f;
+
+        var d = Destino(adelantoActual);
+        var p = transform.position;
+        p.x = Mathf.Lerp(p.x, d.x, Time.deltaTime * suavidad);
+        p.y = Mathf.Lerp(p.y, d.y, Time.deltaTime * suavidadVertical);
+        p.z = -10;
+        transform.position = p;
     }
 
     Vector3 Destino(float adel)
     {
-        var cam = GetComponent<Camera>();
         float medioAncho = cam.orthographicSize * cam.aspect;
         float x = Mathf.Clamp(objetivo.position.x + adel, limiteIzquierdo + medioAncho, limiteDerecho - medioAncho);
-        float y = Mathf.Clamp(objetivo.position.y + alturaExtra, limiteInferior, limiteSuperior);
+        float y = Mathf.Clamp(yBase + alturaExtra, limiteInferior, limiteSuperior);
         return new Vector3(x, y, -10);
     }
 }

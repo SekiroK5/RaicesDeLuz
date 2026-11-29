@@ -26,6 +26,9 @@ public static class ConstruirWeb
         PlayerSettings.defaultWebScreenWidth = 1280;
         PlayerSettings.defaultWebScreenHeight = 720;
         PlayerSettings.runInBackground = true;
+        // Menos código generado: el build ocupa menos y la compilación usa menos memoria
+        PlayerSettings.SetIl2CppCodeGeneration(UnityEditor.Build.NamedBuildTarget.WebGL, UnityEditor.Build.Il2CppCodeGeneration.OptimizeSize);
+        PlayerSettings.stripEngineCode = true;
 
         string[] escenas = EditorBuildSettings.scenes.Where(e => e.enabled).Select(e => e.path).ToArray();
         if (Directory.Exists(Carpeta)) Directory.Delete(Carpeta, true);

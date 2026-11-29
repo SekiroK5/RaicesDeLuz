@@ -116,6 +116,10 @@ public static class ConstructorEscenas
         c.clearFlags = CameraClearFlags.SolidColor;
         c.backgroundColor = fondo;
         go.transform.position = new Vector3(0, 2.5f, -10);
+        // Sin posprocesado: el juego no lo usa y en WebGL sus shaders no se incluyen
+        var datos = go.AddComponent<UniversalAdditionalCameraData>();
+        datos.renderPostProcessing = false;
+        datos.antialiasing = AntialiasingMode.None;
         return c;
     }
 
@@ -523,10 +527,11 @@ public static class ConstructorEscenas
         Pieza(suelo, izq, x0 + izq.bounds.size.x / 2 - 0.05f, y, 0.18f, 11);
         Pieza(suelo, der, x1 - der.bounds.size.x / 2 + 0.05f, y, 0.17f, 11);
         float inicio = x0 + izq.bounds.size.x - 0.15f, fin = x1 - der.bounds.size.x + 0.15f;
-        float w = med.bounds.size.x - 0.12f;
+        // Las piezas se enciman un poco para que no se noten las orillas entre una y otra
+        float w = med.bounds.size.x - 0.5f;
         int n = Mathf.Max(1, Mathf.CeilToInt((fin - inicio) / w));
         float paso = (fin - inicio) / n;
-        for (int i = 0; i < n; i++) Pieza(suelo, med, inicio + paso * (i + 0.5f), y, 0.10f, 10, (paso + 0.12f) / med.bounds.size.x);
+        for (int i = 0; i < n; i++) Pieza(suelo, med, inicio + paso * (i + 0.5f), y, 0.10f, 10 + (i % 2), 1f);
 
         // Relleno de tierra oscura debajo de las piezas
         float altoPieza = med.bounds.size.y;
@@ -576,7 +581,7 @@ public static class ConstructorEscenas
         col.usedByEffector = true;
         col.sharedMaterial = sinFriccion;
         var ef = r.gameObject.AddComponent<PlatformEffector2D>();
-        ef.useOneWay = true;
+        ef.useOneWay = true; ef.useColliderMask = false;
         ef.surfaceArc = 150;
         return col;
     }
@@ -595,7 +600,7 @@ public static class ConstructorEscenas
         col.offset = new Vector2(0, (arriba - 0.175f) / escala);
         col.usedByEffector = true;
         var ef = r.gameObject.AddComponent<PlatformEffector2D>();
-        ef.useOneWay = true; ef.surfaceArc = 150;
+        ef.useOneWay = true; ef.useColliderMask = false; ef.surfaceArc = 150;
         LuzPunto(r.transform, new Vector3(0, 0.3f, 0), 2.5f, 0.5f, new Color(0.7f, 0.9f, 1f));
     }
 
@@ -642,7 +647,7 @@ public static class ConstructorEscenas
         tc.size = new Vector2(1.3f, 0.3f); tc.offset = new Vector2(0, -0.15f);
         tc.usedByEffector = true;
         var ef = tramp.AddComponent<PlatformEffector2D>();
-        ef.useOneWay = true; ef.surfaceArc = 160;
+        ef.useOneWay = true; ef.useColliderMask = false; ef.surfaceArc = 160;
         var t = tramp.AddComponent<Trampolin>();
         t.visual = sr.transform;
         flor.trampolin = tramp;
@@ -685,7 +690,15 @@ public static class ConstructorEscenas
         var r = Dibujo("Letrero", s, decoracion, Vector3.zero, 0.95f, 8);
         float h = s.bounds.size.y * 0.95f;
         r.transform.position = new Vector3(x, ySuelo + h / 2 - 0.15f, 0);
-        TextoMundo(r.transform, texto, new Vector3(0, 0.28f, 0), 26, new Vector2(125, 75), new Color(1f, 0.95f, 0.8f), 9);
+        TextoMundo(r.transform, texto, new Vector3(0, 0.28f, 0), 22, new Vector2(135, 75), new Color(1f, 0.95f, 0.8f), 9);
+    }
+
+    static readonly float[] ObjetosEnSuelo = { 0f, 2.5f, 6.5f, 8.8f, 17.2f, 19f, 25f, 35.5f, 50.5f, 55f, 76f, 91f };
+
+    static bool CercaDeObjeto(float x)
+    {
+        foreach (float o in ObjetosEnSuelo) if (Mathf.Abs(x - o) < 1.1f) return true;
+        return false;
     }
 
     static void Decorar()
@@ -699,7 +712,9 @@ public static class ConstructorEscenas
             {
                 string nombre = plantas[rnd.Next(plantas.Length)];
                 var s = S("Sprites/Plataformas/" + nombre);
-                bool delante = rnd.NextDouble() < 0.3;
+                // Adelante de Lumi solo pasto bajo, y nunca junto al inicio ni junto a flores y brotes
+                bool delante = rnd.NextDouble() < 0.3 && nombre.Contains("pasto") && Mathf.Abs(x) > 2.5f;
+                if (CercaDeObjeto(x)) continue;
                 float esc = 0.6f + (float)rnd.NextDouble() * 0.35f;
                 var r = Dibujo(nombre, s, decoracion, Vector3.zero, esc, delante ? 25 : 9, rnd.NextDouble() < 0.5);
                 r.transform.position = new Vector3(x, t.y + s.bounds.size.y * esc * 0.45f - 0.05f, 0);
