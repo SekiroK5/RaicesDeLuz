@@ -73,7 +73,7 @@ public static class UIFabrica
         t.text = contenido;
         t.horizontalOverflow = HorizontalWrapMode.Wrap;
         t.verticalOverflow = VerticalWrapMode.Overflow;
-        t.lineSpacing = 1.1f;
+        t.lineSpacing = 0.9f;
         t.raycastTarget = false;
         if (sombra)
         {

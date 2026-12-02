@@ -88,10 +88,10 @@ Arena de una sola pantalla en el bosque enfermo (fondo de Flow). Lumi se mueve c
 
 - **Comportamiento programado de cada objetivo:** la **espora** cae en zigzag desde arriba, la **oruga** patrulla de un lado a otro sobre una plataforma o el suelo, y el **hongo** avanza dando saltos.
 - **Munición limitada:** 32 semillas de luz para todo el nivel. El HUD muestra cuántas quedan y las 3 hojas de vida.
-- **Error = recarga educativa:** si la semilla golpea un distractor, se restan 20 puntos y el lanzador se **recarga 2.5 segundos**. Mientras tanto, un panel con barra de recarga muestra la **pista correcta** (por ejemplo, "El oxígeno NO se absorbe en la fotosíntesis: es lo que la planta LIBERA al final").
+- **Error = recarga educativa:** si la semilla golpea un distractor, se restan 20 puntos y el lanzador se **recarga 2.5 segundos**. Es una **minipausa**: los enemigos se detienen y no aparecen nuevos. Mientras tanto, un panel con barra de recarga muestra la **pista correcta** (por ejemplo, "El oxígeno NO se absorbe en la fotosíntesis: es lo que la planta LIBERA al final").
 - **Acierto:** +50 puntos, y el Abuelo Ceiba confirma por qué era correcto.
 - **Victoria:** 5 aciertos en cada oleada (15 en total). Bono por semillas sobrantes (+10 c/u) y hojas de vida (+100 c/u).
-- **Derrota (Game Over):** perder las 3 hojas de vida (cada objetivo **correcto** que escapa quita una) o quedarse sin semillas antes de completar los aciertos.
+- **Derrota (Game Over):** perder las 3 hojas de vida (cada **espora correcta que llega al suelo** quita una; las orugas y hongos que se van no quitan vidas) o quedarse sin semillas antes de completar los aciertos.
 - **Más difícil que el Nivel 1:** hay presión de tiempo real, recursos limitados y castigo por error, y cada oleada aparece más rápido (cada 1.9 s → 1.6 s → 1.3 s), con objetivos más veloces y más en pantalla a la vez (4 → 5 → 6).
 
 ### Nivel 3 — El Corazón de la Ceiba (Puzzle)

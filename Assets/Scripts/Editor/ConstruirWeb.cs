@@ -16,8 +16,17 @@ public static class ConstruirWeb
     [MenuItem("Raices de Luz/Construir WebGL (itch.io)")]
     public static void Construir()
     {
-        if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.WebGL)
-            EditorUserBuildSettings.SwitchActiveBuildTarget(BuildTargetGroup.WebGL, BuildTarget.WebGL);
+        // El build usa WebGL, pero al terminar se regresa a la plataforma con la que se edita (Windows o Android):
+        // con WebGL activa, el editor de Unity 6.6 dibuja algunos paneles en rosa
+        var anterior = EditorUserBuildSettings.activeBuildTarget;
+        var grupoAnterior = BuildPipeline.GetBuildTargetGroup(anterior);
+        if (anterior == BuildTarget.WebGL) { anterior = BuildTarget.StandaloneWindows64; grupoAnterior = BuildTargetGroup.Standalone; }
+        try { ConstruirInterno(); }
+        finally { EditorUserBuildSettings.SwitchActiveBuildTarget(grupoAnterior, anterior); }
+    }
+
+    static void ConstruirInterno()
+    {
 
         PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Gzip;
         PlayerSettings.WebGL.decompressionFallback = true;

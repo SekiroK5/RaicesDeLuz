@@ -21,6 +21,6 @@
 | Recurso | Origen | Licencia |
 |---|---|---|
 | Sprites, fondos y logotipo (`Assets/Art`, `Docs/Arte/Flow`) | Generados con Google Flow a partir de mis prompts, y recortados y retocados por mí | Uso conforme a los términos de servicio de Google Flow |
-| Fuente Pixelify Sans (`Assets/Fonts`) | Stefie Justprince, descargada de Google Fonts | SIL Open Font License 1.1 (incluida en `Assets/Fonts/OFL_PixelifySans.txt`) |
+| Fuente Baloo 2 (`Assets/Fonts`) | Ek Type, descargada de Google Fonts | SIL Open Font License 1.1 (incluida en `Assets/Fonts/OFL_Baloo2.txt`) |
 | Música y efectos de sonido (Avance 1) | Sintetizados por código en `Assets/Scripts/Audio/Sintetizador.cs` (ondas seno, triangular y cuadrada con envolventes) | Originales de este proyecto |
 | Música definitiva de cada nivel | *Se agrega en el Avance 2* | *Se cita al agregarla* |

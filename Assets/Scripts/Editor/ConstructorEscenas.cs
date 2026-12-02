@@ -36,8 +36,10 @@ public static class ConstructorEscenas
         ConstruirSplash();
         ConstruirMenu();
         ConstruirNivel1();
+        ConstruirNivel2();
+        ConstruirNivel3();
         ConstruirProximamente();
-        EditorBuildSettings.scenes = new[] { "Splash", "MenuPrincipal", "Nivel1", "Proximamente" }
+        EditorBuildSettings.scenes = new[] { "Splash", "MenuPrincipal", "Nivel1", "Nivel2", "Nivel3", "Proximamente" }
             .Select(n => new EditorBuildSettingsScene(Escenas + n + ".unity", true)).ToArray();
         AssetDatabase.SaveAssets();
         Debug.Log("Raíces de Luz: escenas construidas");
@@ -56,10 +58,15 @@ public static class ConstructorEscenas
                 ti.SaveAndReimport();
             }
         }
+        // En Windows se usa solo DirectX 11: Unity 6.6 no logra compilar su shader interno de interfaz
+        // (Internal-UIRDefault) para DirectX 12 y entonces dibuja paneles del editor en rosa
+        PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.StandaloneWindows64, false);
+        PlayerSettings.SetGraphicsAPIs(BuildTarget.StandaloneWindows64, new[] { UnityEngine.Rendering.GraphicsDeviceType.Direct3D11 });
+
         capaSuelo = LayerMask.NameToLayer("Ground");
         capaJugador = LayerMask.NameToLayer("Player");
 
-        fuente = AssetDatabase.LoadAssetAtPath<Font>("Assets/Fonts/PixelifySans.ttf");
+        fuente = AssetDatabase.LoadAssetAtPath<Font>("Assets/Fonts/Baloo2.ttf");
         UIFabrica.Fuente = fuente;
         UIFabrica.SpriteBoton = S("UI/boton");
         UIFabrica.SpritePanel = S("UI/panel");
@@ -329,7 +336,7 @@ public static class ConstructorEscenas
         UIFabrica.Texto("Contenido", v,
             "<color=#FFE07A>Autor</color>\nNoé Chavero (@SekiroK5): diseño, historia, programación, arte y sonido\n\n" +
             "<color=#FFE07A>Herramientas</color>\nUnity 6.6 · Google Flow (Nano Banana) para personajes, sprites y fondos · Visual Studio Code · Git y GitHub\n\n" +
-            "<color=#FFE07A>Recursos externos</color>\nFuente Pixelify Sans, de Stefie Justprince (SIL Open Font License 1.1)\n" +
+            "<color=#FFE07A>Recursos externos</color>\nFuente Baloo 2, de Ek Type (SIL Open Font License 1.1)\n" +
             "Arte generado con Google Flow a partir de mis descripciones (uso conforme a sus términos)\n" +
             "Música y efectos: sintetizados por código para este juego\n\n" +
             "<color=#FFE07A>Materia</color>\nCreación de Videojuegos · Recuperación 1, Unidad 2",
@@ -732,6 +739,319 @@ public static class ConstructorEscenas
         }
     }
 
+    // ======================================================================================
+    // Nivel 2: La Plaga (zona de fuego)
+    // ======================================================================================
+
+    static void ConstruirNivel2()
+    {
+        NuevaEscena();
+        var cam = Camara(new Color(0.08f, 0.06f, 0.12f));
+        cam.transform.position = new Vector3(0, 4.2f, -10);
+        LuzGlobal(0.75f, new Color(0.85f, 0.8f, 0.95f));
+        ObjetoEfectos();
+        SistemaEventos();
+
+        mundo = new GameObject("Mundo").transform;
+        decoracion = new GameObject("Decoracion").transform;
+        var fondo = Fondo("Fondo", FondoNivel(2), 12.5f, new Vector3(0, 4.2f, 0), 1, 0, -100);
+        if (FondoNivel(2) == S("Fondos/fondo_nivel1"))
+            foreach (var r in fondo.GetComponentsInChildren<SpriteRenderer>()) r.color = new Color(0.62f, 0.55f, 0.72f);
+        // Esporas grises que caen en el ambiente
+        Particulas("Esporas en el aire", null, new Vector3(0, 10f, 0), new Color(0.6f, 0.55f, 0.7f, 0.7f), new Color(0.45f, 0.4f, 0.5f, 0.6f), 7f, 0.4f, 0.14f, 0.05f, 6, 1, 3, new Vector3(22, 1, 1));
+
+        Suelo(-12f, 12f, 0f);
+        Pared(-10.4f); Pared(10.4f);
+        Plataforma("Tronco izquierdo", "plat_tronco_a", -5.5f, 2.9f, 0.21f);
+        Plataforma("Tronco derecho", "plat_tronco_c", 5.5f, 2.9f, 0.20f);
+        Plataforma("Roca central", "plat_roca_a", 0f, 5.2f, 0.05f);
+        DecorarTramo(-9.5f, 9.5f, 0f, 9);
+
+        // Plataformas por donde patrullan las orugas (posición = superficie, escala X = ancho del recorrido)
+        var patrullas = new[] { Patrulla(-5.5f, 2.9f, 1.8f), Patrulla(5.5f, 2.9f, 1.8f), Patrulla(0f, 5.2f, 1.6f), Patrulla(0f, 0f, 14f) };
+
+        var lumi = CrearLumi(new Vector3(0, 0.05f, 0));
+        var mira = Dibujo("Mira", S("UI/mira"), null, Vector3.zero, 0.8f, 60);
+        var lanzador = lumi.gameObject.AddComponent<LanzadorSemillas>();
+        lanzador.lumi = lumi;
+        lanzador.mira = mira.transform;
+        lanzador.prefabSemilla = PlantillaSemilla();
+
+        var nivel = new GameObject("ControladorNivel").AddComponent<ControladorNivel>();
+        nivel.numeroNivel = 2;
+        nivel.nombreNivel = "La Plaga";
+        nivel.lumi = lumi;
+        nivel.musica = Tema.Plaga;
+        var plaga = nivel.gameObject.AddComponent<Nivel2Plaga>();
+        plaga.nivel = nivel;
+        plaga.lanzador = lanzador;
+        plaga.patrullas = patrullas;
+        plaga.alturaAparicion = 8.4f; plaga.limiteIzq = -9.3f; plaga.limiteDer = 9.3f; plaga.ySuelo = 0f;
+        plaga.prefabEspora = PlantillaObjetivo("Espora", "obj_espora", Comportamiento.CaerZigzag, 0.6f, 0.55f);
+        plaga.prefabOruga = PlantillaObjetivo("Oruga", "obj_oruga", Comportamiento.Patrullar, 0.6f, 0f);
+        plaga.prefabHongo = PlantillaObjetivo("Hongo", "obj_hongo", Comportamiento.Saltar, 0.55f, 0f);
+
+        // ---------- Interfaz ----------
+        var canvas = UIFabrica.Canvas("UI");
+        var t = canvas.transform;
+        var c = new Vector2(0.5f, 0.5f);
+        var hud = UIFabrica.Imagen("HUD", t, UIFabrica.SpritePanel, Color.white, new Vector2(0, 1), new Vector2(24, -24), new Vector2(420, 210), true);
+        UIFabrica.Imagen("Icono semilla", hud.transform, S("Sprites/Objetos/obj_semilla_luz"), Color.white, new Vector2(0, 1), new Vector2(26, -16), new Vector2(56, 72));
+        plaga.textoMunicion = UIFabrica.Texto("Municion", hud.transform, "x 32", 50, UIFabrica.ColorDorado, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(96, -14), new Vector2(200, 76));
+        UIFabrica.Texto("Etiqueta municion", hud.transform, "semillas", 24, new Color(1, 1, 1, 0.6f), TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(250, -38), new Vector2(160, 40));
+        plaga.hojas = new Image[3];
+        for (int i = 0; i < 3; i++)
+            plaga.hojas[i] = UIFabrica.Imagen("Hoja " + (i + 1), hud.transform, S("Sprites/Objetos/obj_hoja_vida"), Color.white, new Vector2(0, 1), new Vector2(26 + i * 62, -98), new Vector2(54, 54));
+        nivel.textoPuntaje = UIFabrica.Texto("Puntaje", hud.transform, "Puntaje: 0", 32, UIFabrica.ColorDorado, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(26, -160), new Vector2(380, 44));
+        nivel.textoTiempo = UIFabrica.Texto("Tiempo", t, "0:00", 44, UIFabrica.ColorTexto, TextAnchor.MiddleRight, new Vector2(1, 1), new Vector2(-150, -40), new Vector2(200, 70));
+
+        var mision = UIFabrica.Imagen("Consigna", t, UIFabrica.SpritePanel, Color.white, new Vector2(0.5f, 1), new Vector2(0, -24), new Vector2(940, 170), true);
+        plaga.textoOleada = UIFabrica.Texto("Oleada", mision.transform, "Nivel 2 · La Plaga", 28, UIFabrica.ColorDorado, TextAnchor.MiddleCenter, c, new Vector2(0, 50), new Vector2(900, 40));
+        plaga.textoConsigna = UIFabrica.Texto("Consigna", mision.transform, "", 40, UIFabrica.ColorTitulo, TextAnchor.MiddleCenter, c, new Vector2(0, 2), new Vector2(900, 56));
+        plaga.textoAciertos = UIFabrica.Texto("Aciertos", mision.transform, "", 30, new Color(0.65f, 0.88f, 1f), TextAnchor.MiddleCenter, c, new Vector2(0, -50), new Vector2(900, 40));
+        plaga.dialogo = DialogoNivel(t);
+
+        // Recarga educativa: aparece al fallar, con la pista correcta
+        var rec = UIFabrica.Imagen("PanelRecarga", t, UIFabrica.SpriteDialogo, new Color(1f, 0.92f, 0.88f, 0.97f), new Vector2(0.5f, 0.5f), new Vector2(0, -40), new Vector2(1100, 190), true);
+        UIFabrica.Texto("Titulo", rec.transform, "¡Ese no era! Recargando semillas…", 34, new Color(0.65f, 0.15f, 0.15f), TextAnchor.MiddleCenter, c, new Vector2(0, 62), new Vector2(1040, 46), false);
+        plaga.textoPista = UIFabrica.Texto("Pista", rec.transform, "", 30, new Color(0.2f, 0.12f, 0.1f), TextAnchor.MiddleCenter, c, new Vector2(0, 2), new Vector2(1040, 80), false);
+        var fondoBarra = UIFabrica.Imagen("Fondo barra", rec.transform, UIFabrica.SpriteBlanco, new Color(0.3f, 0.2f, 0.2f), c, new Vector2(0, -66), new Vector2(900, 18));
+        var barra = UIFabrica.Imagen("Barra", fondoBarra.transform, UIFabrica.SpriteBlanco, new Color(1f, 0.75f, 0.3f), c, Vector2.zero, new Vector2(900, 18));
+        barra.type = Image.Type.Filled; barra.fillMethod = Image.FillMethod.Horizontal; barra.fillAmount = 0;
+        plaga.barraRecarga = barra;
+        plaga.panelRecarga = rec.gameObject;
+
+        PanelesNivel(t, nivel, "A/D caminar · Espacio saltar · Mouse apuntar · Clic lanzar");
+        Guardar("Nivel2");
+    }
+
+    /// <summary>Usa el fondo de Flow del nivel si ya existe; si no, el del Nivel 1 (teñido).</summary>
+    static Sprite FondoNivel(int n)
+    {
+        var s = AssetDatabase.LoadAssetAtPath<Sprite>(Arte + $"Fondos/fondo_nivel{n}.png");
+        return s != null ? s : S("Fondos/fondo_nivel1");
+    }
+
+    static Transform Patrulla(float x, float y, float ancho)
+    {
+        var p = new GameObject("Patrulla").transform;
+        p.SetParent(mundo, false);
+        p.position = new Vector3(x, y, 0);
+        p.localScale = new Vector3(ancho, 1, 1);
+        return p;
+    }
+
+    static Proyectil PlantillaSemilla()
+    {
+        var go = new GameObject("Plantilla semilla de luz");
+        var rb = go.AddComponent<Rigidbody2D>();
+        rb.gravityScale = 0;
+        rb.collisionDetectionMode = CollisionDetectionMode2D.Continuous;
+        var col = go.AddComponent<CircleCollider2D>();
+        col.isTrigger = true; col.radius = 0.28f;
+        Dibujo("Sprite", S("Sprites/Objetos/obj_semilla_luz"), go.transform, new Vector3(0, -0.2f, 0), 0.28f, 40);
+        LuzPunto(go.transform, Vector3.zero, 1.6f, 1f, new Color(1f, 0.9f, 0.5f));
+        Particulas("Estela", go.transform, Vector3.zero, new Color(1f, 0.9f, 0.5f), new Color(0.7f, 1f, 0.5f), 0.4f, 0.2f, 0.14f, 0f, 30, 0.05f, 39);
+        var p = go.AddComponent<Proyectil>();
+        go.SetActive(false);
+        return p;
+    }
+
+    static Objetivo PlantillaObjetivo(string nombre, string sprite, Comportamiento comp, float escala, float bajarSprite)
+    {
+        var go = new GameObject("Plantilla " + nombre);
+        var s = S("Sprites/Objetos/" + sprite);
+        var r = Dibujo("Sprite", s, go.transform, new Vector3(0, -bajarSprite, 0), escala, 16);
+        var col = go.AddComponent<CircleCollider2D>();
+        col.isTrigger = true;
+        col.radius = Mathf.Max(s.bounds.size.x, s.bounds.size.y) * escala * 0.42f;
+        col.offset = new Vector2(0, s.bounds.size.y * escala * 0.5f - bajarSprite);
+        var rb = go.AddComponent<Rigidbody2D>();
+        rb.bodyType = RigidbodyType2D.Kinematic;
+
+        // Letrero con el concepto, encima del enemigo
+        float alto = s.bounds.size.y * escala - bajarSprite;
+        var placa = new GameObject("Etiqueta", typeof(RectTransform), typeof(Canvas));
+        placa.transform.SetParent(go.transform, false);
+        placa.transform.localPosition = new Vector3(0, alto + 0.35f, 0);
+        var cv = placa.GetComponent<Canvas>();
+        cv.renderMode = RenderMode.WorldSpace; cv.sortingOrder = 35;
+        var prt = (RectTransform)placa.transform;
+        prt.sizeDelta = new Vector2(260, 70); prt.localScale = Vector3.one * 0.01f;
+        var fondo = UIFabrica.Imagen("Fondo", prt, UIFabrica.SpriteDialogo, new Color(1, 1, 1, 0.95f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(260, 70), true);
+        UIFabrica.Estirar((RectTransform)fondo.transform);
+        var txt = UIFabrica.Texto("Texto", prt, "", 34, new Color(0.2f, 0.12f, 0.1f), TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(250, 64), false);
+        txt.resizeTextForBestFit = true; txt.resizeTextMinSize = 18; txt.resizeTextMaxSize = 34;
+
+        var o = go.AddComponent<Objetivo>();
+        o.render = r;
+        o.etiqueta = txt;
+        o.comportamiento = comp;
+        go.SetActive(false);
+        return o;
+    }
+
+    static void DecorarTramo(float x0, float x1, float y, int semilla)
+    {
+        var rnd = new System.Random(semilla);
+        string[] plantas = { "plat_pasto_a", "plat_pasto_b", "plat_pasto_c", "plat_arbusto_azul", "plat_hongos_luz_a" };
+        for (float x = x0; x < x1; x += 1.6f + (float)rnd.NextDouble() * 1.8f)
+        {
+            if (Mathf.Abs(x) < 1.2f) continue;
+            var s = S("Sprites/Plataformas/" + plantas[rnd.Next(plantas.Length)]);
+            float esc = 0.6f + (float)rnd.NextDouble() * 0.3f;
+            var r = Dibujo(s.name, s, decoracion, Vector3.zero, esc, 9, rnd.NextDouble() < 0.5);
+            r.transform.position = new Vector3(x, y + s.bounds.size.y * esc * 0.45f - 0.05f, 0);
+            r.color = new Color(0.75f, 0.72f, 0.8f);
+        }
+    }
+
+    // ======================================================================================
+    // Nivel 3: El Corazón de la Ceiba (puzzle)
+    // ======================================================================================
+
+    static void ConstruirNivel3()
+    {
+        NuevaEscena();
+        Camara(new Color(0.08f, 0.05f, 0.04f));
+        LuzGlobal(0.8f, new Color(1f, 0.9f, 0.8f));
+        ObjetoEfectos();
+        SistemaEventos();
+        var fondo = Fondo("Fondo", FondoNivel(3), 12.5f, new Vector3(0, 2.5f, 0), 1, 0, -100);
+        if (FondoNivel(3) == S("Fondos/fondo_nivel1"))
+            foreach (var r in fondo.GetComponentsInChildren<SpriteRenderer>()) r.color = new Color(0.75f, 0.55f, 0.4f);
+        Particulas("Luz flotando", null, new Vector3(0, 2.5f, 0), new Color(1f, 0.85f, 0.45f), new Color(0.7f, 1f, 0.5f), 5f, 0.3f, 0.14f, -0.03f, 8, 1, 3, new Vector3(20, 11, 1));
+
+        var nivel = new GameObject("ControladorNivel").AddComponent<ControladorNivel>();
+        nivel.numeroNivel = 3;
+        nivel.nombreNivel = "El Corazón de la Ceiba";
+        nivel.musica = Tema.Corazon;
+        var puzzle = nivel.gameObject.AddComponent<Nivel3Puzzle>();
+        puzzle.nivel = nivel;
+
+        var canvas = UIFabrica.Canvas("UI");
+        var t = canvas.transform;
+        var c = new Vector2(0.5f, 0.5f);
+
+        // HUD: puntaje e intentos (sin reloj: este nivel no presiona con el tiempo)
+        var hud = UIFabrica.Imagen("HUD", t, UIFabrica.SpritePanel, Color.white, new Vector2(0, 1), new Vector2(24, -24), new Vector2(380, 130), true);
+        nivel.textoPuntaje = UIFabrica.Texto("Puntaje", hud.transform, "Puntaje: 0", 32, UIFabrica.ColorDorado, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(26, -14), new Vector2(340, 46));
+        puzzle.textoIntentos = UIFabrica.Texto("Intentos", hud.transform, "Intentos: 0", 32, new Color(0.65f, 0.88f, 1f), TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(26, -70), new Vector2(340, 46));
+
+        var mision = UIFabrica.Imagen("Mision", t, UIFabrica.SpritePanel, Color.white, new Vector2(0.5f, 1), new Vector2(0, -24), new Vector2(940, 170), true);
+        UIFabrica.Texto("Numero", mision.transform, "Nivel 3 · El Corazón de la Ceiba", 28, UIFabrica.ColorDorado, TextAnchor.MiddleCenter, c, new Vector2(0, 50), new Vector2(900, 40));
+        UIFabrica.Texto("Mision", mision.transform, "Lleva la savia de luz de la raíz (A) a la flor (B)", 38, UIFabrica.ColorTitulo, TextAnchor.MiddleCenter, c, new Vector2(0, 2), new Vector2(900, 56));
+        UIFabrica.Texto("Ayuda", mision.transform, "Ordena los pasos de la fotosíntesis · sin prisa, no hay tiempo límite", 26, new Color(0.65f, 0.88f, 1f), TextAnchor.MiddleCenter, c, new Vector2(0, -50), new Vector2(900, 40));
+
+        // ---------- Tablero 3x3: el camino tiene forma de S ----------
+        const float celda = 190, paso = 202;
+        var tablero = UIFabrica.Rect("Tablero", t, c, new Vector2(-440, -150), new Vector2(paso * 3, paso * 3));
+        UIFabrica.Imagen("Corteza", tablero, UIFabrica.SpritePanel, new Color(0.35f, 0.24f, 0.16f, 0.85f), c, Vector2.zero, new Vector2(paso * 3 + 40, paso * 3 + 40), true);
+        Vector2 Pos(int col, int fila) => new Vector2((col - 1) * paso, (fila - 1) * paso);
+
+        // (columna, fila, entrada, salida) en orden de A a B. Lados: 0 arriba, 1 derecha, 2 abajo, 3 izquierda
+        var ruta = new (int col, int fila, int ent, int sal)[] { (0, 0, 3, 1), (1, 0, 3, 0), (1, 1, 2, 0), (1, 2, 2, 1), (2, 2, 3, 1) };
+        puzzle.camino = new RanuraRaiz[ruta.Length];
+        for (int fila = 0; fila < 3; fila++)
+            for (int col = 0; col < 3; col++)
+            {
+                int i = System.Array.FindIndex(ruta, r => r.col == col && r.fila == fila);
+                if (i < 0)
+                {
+                    UIFabrica.Imagen($"Corteza {col},{fila}", tablero, S("UI/pieza"), new Color(0.45f, 0.38f, 0.32f, 0.9f), c, Pos(col, fila), new Vector2(celda, celda));
+                    continue;
+                }
+                puzzle.camino[i] = Ranura($"Tramo {i + 1}", tablero, Pos(col, fila), celda, true, i + 1, ruta[i].ent, ruta[i].sal);
+            }
+
+        // Uniones fijas que se iluminan: A→1, 1→2, 2→3, 3→4, 4→5, 5→B
+        var uniones = new System.Collections.Generic.List<Image>();
+        Image Union(Vector2 a, Vector2 b)
+        {
+            var medio = (a + b) / 2;
+            bool horizontal = Mathf.Abs(a.x - b.x) > Mathf.Abs(a.y - b.y);
+            var img = UIFabrica.Imagen("Union", tablero, UIFabrica.SpriteBlanco, Color.white, c, medio, horizontal ? new Vector2(Mathf.Abs(a.x - b.x) - celda + 10, 34) : new Vector2(34, Mathf.Abs(a.y - b.y) - celda + 10));
+            uniones.Add(img);
+            return img;
+        }
+        Vector2 posA = Pos(0, 0) + new Vector2(-paso, 0), posB = Pos(2, 2) + new Vector2(paso, 0);
+        Union(posA + new Vector2(60, 0), Pos(0, 0));
+        for (int i = 0; i < ruta.Length - 1; i++) Union(Pos(ruta[i].col, ruta[i].fila), Pos(ruta[i + 1].col, ruta[i + 1].fila));
+        Union(Pos(2, 2), posB - new Vector2(60, 0));
+        puzzle.uniones = uniones.ToArray();
+
+        // A: la raíz, con Lumi; B: la flor del corazón
+        var a = UIFabrica.Imagen("A raiz", tablero, S("UI/ranura"), new Color(0.6f, 0.9f, 1f), c, posA, new Vector2(150, 150));
+        UIFabrica.Texto("Letra", a.transform, "A\nRaíz", 34, UIFabrica.ColorTexto, TextAnchor.MiddleCenter, c, Vector2.zero, new Vector2(150, 150));
+        UIFabrica.Imagen("Lumi", tablero, S("Sprites/Lumi/lumi_reposo_00"), Color.white, c, posA + new Vector2(0, 160), new Vector2(150, 130));
+        puzzle.puntoA = (RectTransform)a.transform;
+        var brillo = UIFabrica.Imagen("Brillo flor", tablero, S("UI/particula"), new Color(1, 1, 0.7f, 0), c, posB, new Vector2(320, 320));
+        puzzle.brilloFlor = brillo;
+        var flor = UIFabrica.Imagen("B flor", tablero, S("Sprites/Objetos/obj_flor_meta"), Color.white, c, posB, new Vector2(170, 170));
+        UIFabrica.Texto("Letra", flor.transform, "B", 44, UIFabrica.ColorTexto, TextAnchor.MiddleCenter, c, new Vector2(0, -110), new Vector2(150, 60));
+        puzzle.flor = (RectTransform)flor.transform;
+        puzzle.puntoB = (RectTransform)flor.transform;
+
+        // ---------- Bandeja con las piezas revueltas ----------
+        var bandeja = UIFabrica.Rect("Bandeja", t, c, new Vector2(470, -150), new Vector2(paso * 4, paso * 2));
+        UIFabrica.Imagen("Fondo", bandeja, UIFabrica.SpritePanel, new Color(1, 1, 1, 0.9f), c, Vector2.zero, new Vector2(paso * 4 + 30, paso * 2 + 30), true);
+        UIFabrica.Texto("Ayuda", t, "Arrastra para mover o intercambiar · Clic derecho o R para girar", 26, UIFabrica.ColorTexto, TextAnchor.MiddleCenter, c, new Vector2(470, 82), new Vector2(900, 40));
+        puzzle.bandeja = new RanuraRaiz[8];
+        for (int i = 0; i < 8; i++)
+            puzzle.bandeja[i] = Ranura($"Bandeja {i + 1}", bandeja, new Vector2((i % 4 - 1.5f) * paso, (i < 4 ? 0.5f : -0.5f) * paso), celda, false, 0, 0, 0);
+
+        var datos = new (int paso, string texto, bool curva, string expl)[]
+        {
+            (1, "La raíz absorbe agua y minerales", false, ""),
+            (2, "El tallo sube el agua hasta las hojas", true, ""),
+            (3, "La hoja toma CO2 y capta la luz del sol", false, ""),
+            (4, "La hoja produce glucosa y libera oxígeno", true, ""),
+            (5, "La glucosa viaja y la planta crece y florece", false, ""),
+            (0, "La raíz produce glucosa bajo la tierra", true, "la glucosa se fabrica en la hoja con la luz del sol, y bajo la tierra no hay luz."),
+            (0, "La flor absorbe CO2 en la noche", false, "el CO2 entra por los estomas de las hojas, y la fotosíntesis necesita la luz del día."),
+            (0, "La hoja absorbe oxígeno para hacer agua", true, "en la fotosíntesis la hoja LIBERA oxígeno, y el agua la absorbe la raíz."),
+        };
+        puzzle.piezas = new PiezaRaiz[datos.Length];
+        for (int i = 0; i < datos.Length; i++)
+            puzzle.piezas[i] = Pieza(puzzle, puzzle.bandeja[i], celda, datos[i].paso, datos[i].texto, datos[i].curva, datos[i].expl);
+
+        puzzle.botonEnviar = UIFabrica.Boton("Enviar savia", t, "Enviar savia", c, new Vector2(470, -440), new Vector2(460, 96), 44);
+        puzzle.dialogo = DialogoNivel(t);
+        PanelesNivel(t, nivel, "Arrastrar: mover · Clic derecho o R: girar · Enviar savia: probar");
+        Guardar("Nivel3");
+    }
+
+    static RanuraRaiz Ranura(string nombre, Transform padre, Vector2 pos, float tam, bool enCamino, int pasoEsperado, int entrada, int salida)
+    {
+        var img = UIFabrica.Imagen(nombre, padre, S("UI/ranura"), Color.white, new Vector2(0.5f, 0.5f), pos, new Vector2(tam, tam));
+        img.raycastTarget = true;
+        var r = img.gameObject.AddComponent<RanuraRaiz>();
+        r.enCamino = enCamino; r.pasoEsperado = pasoEsperado; r.entrada = entrada; r.salida = salida;
+        r.marco = img;
+        r.colorNormal = enCamino ? new Color(0.75f, 0.6f, 0.4f, 0.95f) : new Color(0.45f, 0.4f, 0.5f, 0.6f);
+        img.color = r.colorNormal;
+        return r;
+    }
+
+    static PiezaRaiz Pieza(Nivel3Puzzle puzzle, RanuraRaiz ranura, float tam, int paso, string texto, bool curva, string expl)
+    {
+        var c = new Vector2(0.5f, 0.5f);
+        var rt = UIFabrica.Rect("Pieza " + (paso > 0 ? "paso " + paso : "distractor"), ranura.transform, c, Vector2.zero, new Vector2(tam - 8, tam - 8), typeof(Image), typeof(CanvasGroup));
+        var img = rt.GetComponent<Image>();
+        img.sprite = S("UI/pieza");
+        img.raycastTarget = true;
+        var conducto = UIFabrica.Imagen("Conducto", rt, S(curva ? "UI/conducto_curvo" : "UI/conducto_recto"), Color.white, c, Vector2.zero, new Vector2(tam - 8, tam - 8));
+        var placa = UIFabrica.Imagen("Placa", rt, UIFabrica.SpriteDialogo, new Color(1, 1, 1, 0.8f), c, Vector2.zero, new Vector2(tam - 64, 84), true);
+        var txt = UIFabrica.Texto("Texto", placa.transform, texto, 22, new Color(0.2f, 0.12f, 0.08f), TextAnchor.MiddleCenter, c, Vector2.zero, new Vector2(tam - 74, 80), false);
+        txt.resizeTextForBestFit = true; txt.resizeTextMinSize = 14; txt.resizeTextMaxSize = 22;
+        var p = rt.gameObject.AddComponent<PiezaRaiz>();
+        p.paso = paso; p.curva = curva; p.explicacion = expl;
+        p.conducto = (RectTransform)conducto.transform; p.imagenConducto = conducto; p.texto = txt; p.puzzle = puzzle;
+        p.Ranura = ranura;
+        ranura.pieza = p;
+        return p;
+    }
+
     // ---------- Interfaz del nivel (HUD, misiones, diálogo y paneles) ----------
 
     static void ConstruirInterfazNivel(ControladorNivel nivel, TutorialNivel1 tutorial, string titulo)
@@ -747,8 +1067,6 @@ public static class ConstructorEscenas
 
         // Arriba a la derecha: tiempo y pausa
         nivel.textoTiempo = UIFabrica.Texto("Tiempo", t, "0:00", 44, UIFabrica.ColorTexto, TextAnchor.MiddleRight, new Vector2(1, 1), new Vector2(-150, -40), new Vector2(200, 70));
-        nivel.botonPausa = UIFabrica.Boton("Pausa", t, "II", new Vector2(1, 1), new Vector2(-28, -28), new Vector2(96, 96), 44);
-        UIFabrica.Texto("Ayuda pausa", t, "Esc: pausa", 24, new Color(1, 1, 1, 0.55f), TextAnchor.MiddleRight, new Vector2(1, 1), new Vector2(-28, -134), new Vector2(300, 40));
 
         // Misión arriba al centro
         var mision = UIFabrica.Imagen("Mision", t, UIFabrica.SpritePanel, Color.white, new Vector2(0.5f, 1), new Vector2(0, -24), new Vector2(820, 170), true);
@@ -758,7 +1076,14 @@ public static class ConstructorEscenas
         tutorial.textoMision = UIFabrica.Texto("Mision", mision.transform, "", 44, UIFabrica.ColorTitulo, TextAnchor.MiddleCenter, c, new Vector2(0, 0), new Vector2(780, 60));
         tutorial.textoProgreso = UIFabrica.Texto("Progreso", mision.transform, "", 30, new Color(0.65f, 0.88f, 1f), TextAnchor.MiddleCenter, c, new Vector2(0, -50), new Vector2(780, 40));
 
-        // Diálogo del Abuelo Ceiba arriba, debajo de la misión, para no tapar el suelo donde se juega
+        tutorial.dialogo = DialogoNivel(t);
+        PanelesNivel(t, nivel, "A/D caminar · Espacio saltar · E interactuar");
+    }
+
+    /// <summary>Cuadro de diálogo del Abuelo Ceiba (arriba, debajo de la misión, para no tapar donde se juega).</summary>
+    static DialogoCeiba DialogoNivel(Transform t)
+    {
+        var c = new Vector2(0.5f, 0.5f);
         var dlg = UIFabrica.Rect("Dialogo Ceiba", t, new Vector2(0.5f, 1), new Vector2(70, -212), new Vector2(1120, 170), typeof(CanvasGroup));
         dlg.GetComponent<CanvasGroup>().blocksRaycasts = false;
         var caja = UIFabrica.Imagen("Caja", dlg, UIFabrica.SpriteDialogo, new Color(1, 1, 1, 0.93f), c, Vector2.zero, new Vector2(1120, 170), true);
@@ -769,9 +1094,15 @@ public static class ConstructorEscenas
         var texto = UIFabrica.Texto("Texto", dlg, "", 30, new Color(0.18f, 0.12f, 0.1f), TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(90, -54), new Vector2(1000, 110), false);
         var d = dlg.gameObject.AddComponent<DialogoCeiba>();
         d.grupo = dlg.GetComponent<CanvasGroup>(); d.texto = texto; d.nombre = nombre; d.retrato = (RectTransform)retrato.transform;
-        tutorial.dialogo = d;
+        return d;
+    }
 
-        // Pausa
+    /// <summary>Paneles comunes de cada nivel: botón y panel de pausa, fin del nivel, Game Over y opciones.</summary>
+    static void PanelesNivel(Transform t, ControladorNivel nivel, string controles)
+    {
+        var c = new Vector2(0.5f, 0.5f);
+        nivel.botonPausa = UIFabrica.Boton("Pausa", t, "II", new Vector2(1, 1), new Vector2(-28, -28), new Vector2(96, 96), 44);
+        UIFabrica.Texto("Ayuda pausa", t, "Esc: pausa", 24, new Color(1, 1, 1, 0.55f), TextAnchor.MiddleRight, new Vector2(1, 1), new Vector2(-28, -134), new Vector2(300, 40));
         var vp = UIFabrica.Ventana("PanelPausa", t, new Vector2(700, 720), out var raizPausa);
         UIFabrica.Texto("Titulo", vp, "Pausa", 72, UIFabrica.ColorTitulo, TextAnchor.MiddleCenter, c, new Vector2(0, 260), new Vector2(600, 100));
         var tb = new Vector2(480, 92);
@@ -779,7 +1110,7 @@ public static class ConstructorEscenas
         nivel.pausaReiniciar = UIFabrica.Boton("Reiniciar", vp, "Reiniciar nivel", c, new Vector2(0, 10), tb);
         nivel.pausaOpciones = UIFabrica.Boton("Opciones", vp, "Opciones", c, new Vector2(0, -100), tb);
         nivel.pausaMenu = UIFabrica.Boton("Menu", vp, "Salir al menú", c, new Vector2(0, -210), tb);
-        UIFabrica.Texto("Controles", vp, "A/D caminar · Espacio saltar · E interactuar", 24, new Color(1, 1, 1, 0.6f), TextAnchor.MiddleCenter, c, new Vector2(0, -305), new Vector2(660, 40));
+        UIFabrica.Texto("Controles", vp, controles, 24, new Color(1, 1, 1, 0.6f), TextAnchor.MiddleCenter, c, new Vector2(0, -305), new Vector2(660, 40));
         nivel.panelPausa = raizPausa;
 
         // Fin del nivel

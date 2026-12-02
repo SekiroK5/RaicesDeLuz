@@ -91,7 +91,7 @@ RaicesDeLuz/
 │   ├── Scenes/        Splash, MenuPrincipal, Nivel1 y Proximamente
 │   ├── Scripts/       Código del juego (ver "Cómo está hecho")
 │   ├── Art/           Sprites, fondos, interfaz y materiales
-│   └── Fonts/         Fuente Pixelify Sans y su licencia
+│   └── Fonts/         Fuente Baloo 2 y su licencia
 ├── Docs/
 │   ├── GDD.md         Documento de diseño: historia, niveles, mecánicas y justificaciones
 │   ├── CREDITOS.md    Autor, herramientas y licencias de los recursos

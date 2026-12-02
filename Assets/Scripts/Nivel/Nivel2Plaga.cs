@@ -57,10 +57,11 @@ public class Nivel2Plaga : MonoBehaviour
     readonly List<Objetivo> activos = new List<Objetivo>();
     Oleada[] oleadas;
     int oleada = -1, aciertosOleada, aciertosTotales, errores;
-    bool entreOleadas = true;
+    bool entreOleadas = true, recargando;
     float siguienteAparicion;
 
-    public bool Jugando => nivel != null && nivel.Jugando && !entreOleadas;
+    // Durante la recarga (minipausa educativa) los enemigos se detienen y no aparecen nuevos
+    public bool Jugando => nivel != null && nivel.Jugando && !entreOleadas && !recargando;
 
     void Awake()
     {
@@ -206,7 +207,7 @@ public class Nivel2Plaga : MonoBehaviour
             nivel.SumarPuntos(puntosAcierto, o.transform.position);
             AudioJuego.Reproducir(Sfx.Acierto, 1f + aciertosOleada * 0.04f);
             Efectos.Estallido(o.transform.position, new Color(1f, 0.9f, 0.4f), new Color(0.6f, 1f, 0.5f), 30, 4f, 0.28f);
-            if (c != null) dialogo.Decir(c.explicacion, 2.5f);
+            if (c != null) dialogo.Decir(c.explicacion, 2f);
             ActualizarHUD();
             if (aciertosOleada >= aciertosPorOleada)
             {
@@ -226,18 +227,20 @@ public class Nivel2Plaga : MonoBehaviour
 
     public void Escapo(Objetivo o)
     {
-        if (!o.Correcto || !Jugando) return;
+        // Solo cuentan las esporas correctas que llegan al suelo; orugas y hongos que se van no quitan vidas
+        if (!o.Correcto || !Jugando || o.comportamiento != Comportamiento.CaerZigzag) return;
         vidas--;
         AudioJuego.Reproducir(Sfx.Caida);
-        dialogo.Decir($"¡Se escapó «{o.Concepto}»! Era una respuesta correcta. Te quedan {Mathf.Max(0, vidas)} hojas.", 3f);
+        dialogo.Decir($"¡La espora «{o.Concepto}» tocó el suelo! Era una respuesta correcta. Te quedan {Mathf.Max(0, vidas)} hojas.", 3f);
         ActualizarHUD();
-        if (vidas <= 0) nivel.PerderNivel("La Marchitez se llevó tus tres hojas. Las respuestas correctas que escapan también cuentan: ¡atrápalas a tiempo!");
+        if (vidas <= 0) nivel.PerderNivel("La Marchitez se llevó tus tres hojas. Las esporas con la respuesta correcta que tocan el suelo también cuentan: ¡atrápalas a tiempo!");
     }
 
     /// <summary>Minipausa educativa: el lanzador se recarga mientras se muestra la pista correcta.</summary>
     IEnumerator Recarga(string pista)
     {
         lanzador.Recargando = true;
+        recargando = true;
         panelRecarga.SetActive(true);
         textoPista.text = pista;
         for (float t = 0; t < duracionRecarga; t += Time.deltaTime)
@@ -247,6 +250,7 @@ public class Nivel2Plaga : MonoBehaviour
         }
         panelRecarga.SetActive(false);
         lanzador.Recargando = false;
+        recargando = false;
     }
 
     IEnumerator Ganar()

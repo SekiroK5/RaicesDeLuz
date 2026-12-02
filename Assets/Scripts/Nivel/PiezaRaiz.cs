@@ -21,7 +21,7 @@ public class PiezaRaiz : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDra
     public RanuraRaiz Ranura { get; set; }
     public string Texto => texto.text;
 
-    static readonly Color ColorConducto = new Color(0.62f, 0.42f, 0.25f);
+    static readonly Color ColorConducto = new Color(0.9f, 0.68f, 0.42f);
     RectTransform rt;
     CanvasGroup grupo;
     Canvas canvas;

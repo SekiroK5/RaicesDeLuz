@@ -13,6 +13,15 @@ public class Splash : MonoBehaviour
 
     void Start()
     {
+        // Acceso directo para pruebas y para la demostración: index.html?nivel=2 abre ese nivel
+        string url = Application.absoluteURL ?? "";
+        int i = url.IndexOf("nivel=", System.StringComparison.OrdinalIgnoreCase);
+        if (i >= 0 && i + 6 < url.Length && int.TryParse(url.Substring(i + 6, 1), out int n) && n >= 1 && n <= Guardado.TotalNiveles)
+        {
+            saliendo = true;
+            Escenas.CargarNivel(n);
+            return;
+        }
         logo.localScale = Vector3.zero;
         aviso.alpha = 0;
         AudioJuego.Musica(Tema.Menu);
