@@ -1,8 +1,8 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-public enum Sfx { Salto, Rocio, Flor, Brote, Trampolin, Caida, Victoria, Clic, Error, Dialogo }
-public enum Tema { Ninguno, Menu, Bosque }
+public enum Sfx { Salto, Rocio, Flor, Brote, Trampolin, Caida, Victoria, Clic, Error, Dialogo, Disparo, Acierto, Flujo }
+public enum Tema { Ninguno, Menu, Bosque, Plaga, Corazon }
 
 /// <summary>
 /// Reproduce la música y los efectos con el volumen de Opciones. Se crea solo la primera vez que se usa y
@@ -56,7 +56,13 @@ public class AudioJuego : MonoBehaviour
         if (tema == Tema.Ninguno) { a.musica.Stop(); return; }
         if (!a.temas.TryGetValue(tema, out var clip))
         {
-            clip = tema == Tema.Menu ? Sintetizador.MusicaMenu() : Sintetizador.MusicaBosque();
+            switch (tema)
+            {
+                case Tema.Menu: clip = Sintetizador.MusicaMenu(); break;
+                case Tema.Plaga: clip = Sintetizador.MusicaPlaga(); break;
+                case Tema.Corazon: clip = Sintetizador.MusicaCorazon(); break;
+                default: clip = Sintetizador.MusicaBosque(); break;
+            }
             a.temas[tema] = clip;
         }
         a.musica.clip = clip;
@@ -85,6 +91,9 @@ public class AudioJuego : MonoBehaviour
             case Sfx.Victoria: return Sintetizador.Victoria();
             case Sfx.Error: return Sintetizador.Error();
             case Sfx.Dialogo: return Sintetizador.Dialogo();
+            case Sfx.Disparo: return Sintetizador.Disparo();
+            case Sfx.Acierto: return Sintetizador.Acierto();
+            case Sfx.Flujo: return Sintetizador.Flujo();
             default: return Sintetizador.Clic();
         }
     }

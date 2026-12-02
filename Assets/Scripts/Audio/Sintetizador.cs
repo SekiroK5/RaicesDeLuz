@@ -138,6 +138,32 @@ public static class Sintetizador
         return Clip("dialogo", b);
     }
 
+    public static AudioClip Disparo()
+    {
+        var b = Buffer(0.25f);
+        Tocar(b, 0, 0.22f, 900, 0.5f, "tri", 0.002f, 12f, 420);
+        Tocar(b, 0, 0.12f, 1800, 0.15f, "sin", 0.002f, 20f, 900);
+        return Clip("disparo", b);
+    }
+
+    public static AudioClip Acierto()
+    {
+        var b = Buffer(0.5f);
+        Tocar(b, 0.00f, 0.35f, Nota(79), 0.45f, "tri", 0.002f, 7f);
+        Tocar(b, 0.07f, 0.4f, Nota(86), 0.4f, "tri", 0.002f, 6f);
+        Tocar(b, 0.07f, 0.3f, Nota(98), 0.12f, "sin", 0.002f, 9f);
+        return Clip("acierto", b);
+    }
+
+    /// <summary>Pulso de la savia al pasar por cada tramo del puzzle (se sube el tono en cada tramo).</summary>
+    public static AudioClip Flujo()
+    {
+        var b = Buffer(0.45f);
+        Tocar(b, 0, 0.4f, Nota(72), 0.4f, "sin", 0.01f, 5f);
+        Tocar(b, 0, 0.4f, Nota(79), 0.2f, "tri", 0.01f, 6f);
+        return Clip("flujo", b);
+    }
+
     // ---------- música ----------
 
     /// <summary>
@@ -186,6 +212,20 @@ public static class Sintetizador
         new[] { 57, 60, 64 }, new[] { 53, 57, 60 }, new[] { 48, 52, 55 }, new[] { 55, 59, 62 },
         new[] { 57, 60, 64 }, new[] { 53, 57, 60 }, new[] { 55, 59, 62 }, new[] { 55, 59, 62 },
     }, 76, 7, 0.7f);
+
+    /// <summary>Nivel 2: más rápida y en menor, con más tensión.</summary>
+    public static AudioClip MusicaPlaga() => Musica("musica_plaga", new[]
+    {
+        new[] { 50, 53, 57 }, new[] { 50, 53, 57 }, new[] { 46, 50, 53 }, new[] { 48, 52, 55 },
+        new[] { 50, 53, 57 }, new[] { 55, 58, 62 }, new[] { 46, 50, 53 }, new[] { 52, 56, 59 },
+    }, 118, 33, 1.2f);
+
+    /// <summary>Nivel 3: lenta y tranquila, para pensar sin prisa.</summary>
+    public static AudioClip MusicaCorazon() => Musica("musica_corazon", new[]
+    {
+        new[] { 53, 57, 60 }, new[] { 48, 52, 55 }, new[] { 50, 53, 57 }, new[] { 46, 50, 53 },
+        new[] { 53, 57, 60 }, new[] { 48, 52, 55 }, new[] { 46, 50, 53 }, new[] { 48, 52, 55 },
+    }, 68, 45, 0.6f);
 
     public static AudioClip MusicaBosque() => Musica("musica_bosque", new[]
     {
