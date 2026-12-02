@@ -50,6 +50,18 @@ Wide side-scrolling 2D platformer game background in 16-bit pixel art for 'Raice
 Pixel art platformer tileset sheet for a magical forest game 'Raices de Luz', side view, evenly spaced in a grid, no overlapping: a long grassy forest ground platform with dark soil, roots and small glowing mushrooms (left end, middle, right end pieces), a floating mossy log platform, a floating stone platform with moss, a big tree stump, a giant mushroom platform, a small puddle of dark murky water, a hanging vine, bushes with glowing berries, small pink and blue flowers and tall grass decorations, a wooden signpost without text. Clean 16-bit pixel art, dark outline, deep greens and browns with soft glow accents, consistent pixel size. Solid flat pure green #00FF00 background, no shadows, no text, no labels.
 ```
 
+## 8. Fondo del Nivel 2 (`fondo_nivel2_flow.jpg`)
+
+```
+Wide 2D side-view game arena background in 16-bit pixel art for 'Raices de Luz', level 2 'La Plaga': the same magical forest but sick and infested by a grey plague, twisted dark trees covered in grey fungus and mold, floating grey spores with faint purple glow in the air, withered grey plants, a few surviving green glowing plants fighting back, dim purple and teal dusk sky with thick fog, moody but not scary, readable for a children's educational game. Horizontal composition, empty open space in the middle for gameplay, no characters, no ground platforms in the foreground, no text, no UI.
+```
+
+## 9. Fondo del Nivel 3 (`fondo_nivel3_flow.jpg`)
+
+```
+Wide 2D game background in 16-bit pixel art for 'Raices de Luz', level 3 'El Corazon de la Ceiba': the inside of a giant ancient magical ceiba tree trunk, a huge warm hollow chamber of carved wood and bark, glowing roots and veins of golden-green sap of light running along the walls, soft amber light, small floating golden particles, moss and tiny pink flowers on the ledges, calm, cozy and mysterious mood, slightly dark in the center so puzzle pieces drawn on top are easy to read. Horizontal composition, no characters, no text, no UI.
+```
+
 ## Recorte
 
 Cada hoja se recortó cuadro por cuadro y se le quitó el fondo verde para dejarla transparente. Las animaciones se alinearon por los pies. Los sprites listos están en [Sprites/](Sprites/), y los detalles en [Sprites/LEEME.md](Sprites/LEEME.md).
