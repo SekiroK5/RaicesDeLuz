@@ -51,6 +51,9 @@ public class ControladorNivel : MonoBehaviour
 
     public System.Action AlCaer;
     public System.Action AlActivarCheckpoint;
+    public System.Action AlTerminar;
+
+    public bool Jugando => Estado == EstadoNivel.Jugando;
 
     void Awake()
     {
@@ -106,15 +109,24 @@ public class ControladorNivel : MonoBehaviour
 
     public void SumarPuntos(int puntos, Vector3 pos)
     {
-        Puntaje += puntos;
-        Efectos.TextoFlotante(pos + Vector3.up * 0.4f, "+" + puntos, new Color(1f, 0.95f, 0.55f));
+        Puntaje = Mathf.Max(0, Puntaje + puntos);
+        if (puntos >= 0) Efectos.TextoFlotante(pos + Vector3.up * 0.4f, "+" + puntos, new Color(1f, 0.95f, 0.55f));
+        else Efectos.TextoFlotante(pos + Vector3.up * 0.4f, puntos.ToString(), new Color(1f, 0.5f, 0.5f));
+        ActualizarHUD();
+    }
+
+    /// <summary>Suma puntos sin texto en el mundo (por ejemplo, desde la interfaz del puzzle).</summary>
+    public void SumarPuntos(int puntos)
+    {
+        Puntaje = Mathf.Max(0, Puntaje + puntos);
         ActualizarHUD();
     }
 
     void ActualizarHUD()
     {
-        textoPuntaje.text = "Puntaje: " + Puntaje;
-        textoTiempo.text = FormatoTiempo(Tiempo);
+        if (textoPuntaje != null) textoPuntaje.text = "Puntaje: " + Puntaje;
+        // En el Nivel 3 el tiempo no se muestra mientras se juega (solo al final, como dato)
+        if (textoTiempo != null) textoTiempo.text = FormatoTiempo(Tiempo);
         if (textoGotas != null) textoGotas.text = Gotas.ToString();
     }
 
@@ -169,13 +181,14 @@ public class ControladorNivel : MonoBehaviour
         Guardado.Desbloquear(numeroNivel + 1);
         ActualizarHUD();
 
-        finTitulo.text = "¡Nivel completado!";
+        finTitulo.text = numeroNivel == Guardado.TotalNiveles ? "¡El bosque despertó!" : "¡Nivel completado!";
         finPuntaje.text = $"Puntaje: {Puntaje}   (bono +{bono})";
         finTiempo.text = "Tiempo: " + FormatoTiempo(Tiempo);
         finMejor.text = record ? "¡Nuevo récord!" : "Mejor puntaje: " + Guardado.MejorPuntaje(numeroNivel);
         finMensaje.text = mensaje;
         bool haySiguiente = numeroNivel < Guardado.TotalNiveles;
         finSiguiente.gameObject.SetActive(haySiguiente);
+        AlTerminar?.Invoke();
         panelFin.SetActive(true);
         AudioJuego.Reproducir(Sfx.Victoria);
     }

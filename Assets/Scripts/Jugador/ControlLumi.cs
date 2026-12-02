@@ -118,9 +118,13 @@ public class ControlLumi : MonoBehaviour
         }
     }
 
+    /// <summary>Segundos que dura la animación de lanzar sin que el movimiento la interrumpa (Nivel 2).</summary>
+    public float Lanzando { get; set; }
+
     void Animar(float eje)
     {
         if (animador == null) return;
+        if (Lanzando > 0) { Lanzando -= Time.deltaTime; return; }
         animador.render.flipX = mirandoIzquierda;
         if (Bloqueado && animador.Actual == "feliz") return;
         if (!EnSuelo)
