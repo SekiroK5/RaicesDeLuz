@@ -78,35 +78,55 @@ Recorrido lateral por el suelo del bosque. El Abuelo guía a Lumi con misiones q
 
 ### Nivel 2 — La Plaga (Zona de fuego)
 
-Arena con fondo de bosque contaminado. Arriba se muestra la **consigna** de la oleada, por ejemplo *"Dispara a lo que la planta ABSORBE"*. Las esporas entran con etiquetas (*Agua, Luz solar, CO₂, Oxígeno, Glucosa, Humo…*) y cada tipo tiene un comportamiento: las esporas caen en zigzag, las orugas patrullan plataformas y los hongos saltan.
+Arena de una sola pantalla en el bosque enfermo (fondo de Flow). Lumi se mueve con los mismos controles, **apunta con el mouse y lanza semillas de luz con clic**. Arriba se muestra la **consigna** de la oleada, y los enemigos de la Marchitez llevan un concepto escrito.
 
-- **Munición limitada:** 3 tipos de semilla (raíz, hoja y flor), según la parte de la planta que corresponde al concepto. El HUD muestra cuántas quedan de cada una.
-- **Error = recarga educativa:** si Lumi dispara a una respuesta incorrecta, pierde puntos y el lanzador se recarga 2 segundos. Mientras tanto, el Abuelo explica por qué estaba mal (por ejemplo, "El oxígeno no se absorbe: es lo que la planta libera").
-- **Victoria:** acertar 15 objetivos correctos en 3 oleadas.
-- **Derrota:** quedarse sin munición o sin las 3 hojas de vida (las esporas correctas que llegan al suelo quitan una hoja).
-- **Más difícil que el Nivel 1:** hay presión, más objetivos, más velocidad en cada oleada y recursos limitados.
+| Oleada | Consigna | Correctos | Distractores |
+|---|---|---|---|
+| 1 | Lo que la planta **ABSORBE** | Agua, Luz solar, CO2, Minerales | Oxígeno, Glucosa, Humo, Plástico |
+| 2 | Lo que la planta **PRODUCE** | Oxígeno, Glucosa, Azúcar | Agua, CO2, Luz solar, Minerales |
+| 3 | Lo que está **EN LA HOJA** | Clorofila, Estomas, Cloroplastos, Nervaduras | Raíz, Pelos radicales, Polen, Semilla |
+
+- **Comportamiento programado de cada objetivo:** la **espora** cae en zigzag desde arriba, la **oruga** patrulla de un lado a otro sobre una plataforma o el suelo, y el **hongo** avanza dando saltos.
+- **Munición limitada:** 32 semillas de luz para todo el nivel. El HUD muestra cuántas quedan y las 3 hojas de vida.
+- **Error = recarga educativa:** si la semilla golpea un distractor, se restan 20 puntos y el lanzador se **recarga 2.5 segundos**. Mientras tanto, un panel con barra de recarga muestra la **pista correcta** (por ejemplo, "El oxígeno NO se absorbe en la fotosíntesis: es lo que la planta LIBERA al final").
+- **Acierto:** +50 puntos, y el Abuelo Ceiba confirma por qué era correcto.
+- **Victoria:** 5 aciertos en cada oleada (15 en total). Bono por semillas sobrantes (+10 c/u) y hojas de vida (+100 c/u).
+- **Derrota (Game Over):** perder las 3 hojas de vida (cada objetivo **correcto** que escapa quita una) o quedarse sin semillas antes de completar los aciertos.
+- **Más difícil que el Nivel 1:** hay presión de tiempo real, recursos limitados y castigo por error, y cada oleada aparece más rápido (cada 1.9 s → 1.6 s → 1.3 s), con objetivos más veloces y más en pantalla a la vez (4 → 5 → 6).
 
 ### Nivel 3 — El Corazón de la Ceiba (Puzzle)
 
-Cuadrícula dentro del tronco. El punto **A** es la raíz (entrada de agua) y el **B** es la flor del corazón. Las piezas son tramos de raíz con un paso del proceso:
+Dentro del tronco (fondo de Flow) hay un tablero de 3×3 con un camino en forma de S desde la **raíz (A)** hasta la **flor del corazón (B)**. Las 8 piezas empiezan **revueltas en la bandeja y giradas al azar**. Cinco son los pasos de la fotosíntesis y tres son distractores:
 
-1. La raíz absorbe agua y minerales
-2. El tallo (xilema) sube el agua a las hojas
-3. Los estomas de la hoja toman CO₂ del aire
-4. La clorofila capta la luz del sol
-5. Con luz, agua y CO₂ se produce glucosa
-6. La hoja libera oxígeno
+| Paso | Pieza | Forma del tramo |
+|---|---|---|
+| 1 | La raíz absorbe agua y minerales | Recto |
+| 2 | El tallo sube el agua hasta las hojas | Curva |
+| 3 | La hoja toma CO2 y capta la luz del sol | Recto |
+| 4 | La hoja produce glucosa y libera oxígeno | Curva |
+| 5 | La glucosa viaja y la planta crece y florece | Recto |
+| — | La raíz produce glucosa bajo la tierra | Curva (distractor) |
+| — | La flor absorbe CO2 en la noche | Recto (distractor) |
+| — | La hoja absorbe oxígeno para hacer agua | Curva (distractor) |
 
-- Las piezas se **intercambian** arrastrándolas y se **rotan** para alinear la conexión.
-- Al presionar **"Enviar savia"**, la luz recorre el camino. Si dos pasos no tienen relación de causa-efecto, el flujo se detiene en esa unión, la pieza parpadea en rojo y el Abuelo da una pista ("Antes de producir glucosa, la hoja necesita captar la luz").
-- **Sin temporizador.** El tiempo solo aparece como dato en Fin del Nivel.
-- **Game Over:** no hay. No se define límite de intentos porque el nivel evalúa el razonamiento, no la velocidad ni el ensayo y error, y castigar los intentos iría contra ese objetivo. Los intentos se registran y bajan el puntaje final, pero no terminan la partida.
+- **Mover, intercambiar y rotar:** se arrastran con el mouse (si se sueltan sobre otra pieza, se intercambian) y se giran con clic derecho o con la tecla R.
+- **Flujo de energía:** al presionar **"Enviar savia"**, la luz recorre el camino tramo por tramo; cada tramo correcto se ilumina en verde con sonido, y al llegar a B la flor se abre con partículas.
+- **Validación de causa y efecto:** el flujo se detiene en la primera casilla incorrecta, que parpadea en rojo. La pista depende del error:
+  - casilla vacía: falta una raíz;
+  - distractor: por qué esa idea es falsa;
+  - paso adelantado: "Todavía no: eso pasa DESPUÉS…" con la causa que falta;
+  - paso atrasado: "Eso tiene que pasar ANTES…";
+  - paso correcto pero mal girado: que lo gire.
+- **Sin temporizador:** el HUD solo muestra puntaje e intentos; el tiempo aparece únicamente como dato en Fin del Nivel.
+- **Puntaje:** 1000 − 100 por cada intento fallido (mínimo 300).
+- **Game Over: no aplica.** No se define límite de intentos porque el nivel evalúa el razonamiento y no la velocidad ni la suerte: castigar los intentos iría contra ese objetivo. Los intentos fallidos solo bajan el puntaje. La pantalla de Game Over existe en el controlador común de los niveles, pero este nivel nunca la activa.
 
 ## 7. Interfaz
 
 - **Splash:** logotipo de *Raíces de Luz* con un brote que crece, y después el menú.
 - **Menú principal:** Jugar, Continuar (va al último nivel desbloqueado), Opciones, Créditos y Salir. En navegador, Salir regresa al splash, porque una página web no puede cerrarse a sí misma.
-- **HUD:** puntaje, misión actual (N1), munición y hojas de vida (N2), intentos (N3) y botón de pausa.
+- **HUD:** puntaje y botón de pausa en todos; misión y rocío (N1); consigna, munición, hojas de vida y aciertos (N2); intentos, sin reloj (N3).
+- **Acceso directo para la demostración:** en la versión web, `index.html?nivel=2` o `?nivel=3` abre ese nivel directamente.
 - **Adaptable:** el Canvas escala con la resolución (referencia 1920×1080, ajuste por ancho y alto).
 
 ## 8. Guardado
