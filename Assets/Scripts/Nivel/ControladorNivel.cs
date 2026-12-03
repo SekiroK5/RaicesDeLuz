@@ -47,6 +47,7 @@ public class ControladorNivel : MonoBehaviour
     public int Gotas { get; set; }
     public int Flores { get; set; }
     public int Caidas { get; set; }
+    public int Secretos { get; set; }
     public Vector3 PuntoReaparicion { get; set; }
 
     public System.Action AlCaer;
@@ -188,6 +189,12 @@ public class ControladorNivel : MonoBehaviour
         finMensaje.text = mensaje;
         bool haySiguiente = numeroNivel < Guardado.TotalNiveles;
         finSiguiente.gameObject.SetActive(haySiguiente);
+        if (!haySiguiente)
+            foreach (var b in new[] { finRepetir, finMenu })
+            {
+                var rt = (RectTransform)b.transform;
+                rt.anchoredPosition = new Vector2(rt.anchoredPosition.x, -230);
+            }
         AlTerminar?.Invoke();
         panelFin.SetActive(true);
         AudioJuego.Reproducir(Sfx.Victoria);
