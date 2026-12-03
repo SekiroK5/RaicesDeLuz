@@ -292,12 +292,25 @@ public static class ConstructorEscenas
         Luciernagas(null, new Vector3(0, 2.5f, 0), new Vector3(20, 10, 1), 14);
 
         // Lumi y el Abuelo Ceiba de adorno, sobre el piso del fondo
-        var lumi = Dibujo("Lumi", S("Sprites/Lumi/lumi_reposo_00"), null, new Vector3(-6.2f, -1.9f, 0), 1.3f, 10);
+        var lumi = Dibujo("Lumi", S("Sprites/Lumi/lumi_reposo_00"), null, new Vector3(-6.2f, -3.0f, 0), 1.3f, 13);
         var anim = lumi.gameObject.AddComponent<AnimadorSprites>();
         anim.render = lumi;
         anim.animaciones = new[] { new AnimadorSprites.Animacion { nombre = "reposo", cuadros = Cuadros("reposo", 4), fps = 5 } };
         LuzPunto(lumi.transform, new Vector3(0, 1.3f, 0), 2.5f, 0.9f, new Color(0.6f, 1f, 0.5f));
-        var ceiba = Dibujo("Ceiba", S("Sprites/Ceiba/ceiba_arbol"), null, new Vector3(-2.2f, -2.6f, 0), 0.95f, 5);
+        var ceiba = Dibujo("Ceiba", S("Sprites/Ceiba/ceiba_arbol"), null, new Vector3(-2.2f, -3.3f, 0), 0.95f, 5);
+        // Franja de suelo y plantas por delante: las raíces quedan "dentro" de la tierra y no flotando
+        var sueloMenu = Dibujo("Suelo", S("UI/blanco"), null, new Vector3(-4f, -3.55f, 0), 1, 11);
+        sueloMenu.color = new Color(0.07f, 0.06f, 0.1f);
+        sueloMenu.transform.localScale = new Vector3(14f / sueloMenu.sprite.bounds.size.x, 0.9f / sueloMenu.sprite.bounds.size.y, 1);
+        var rndMenu = new System.Random(3);
+        string[] plantasMenu = { "plat_pasto_a", "plat_pasto_b", "plat_pasto_c", "plat_arbusto_azul", "plat_flores_rosas", "plat_hongos_luz_a" };
+        for (float x = -10.5f; x < 2.5f; x += 0.9f + (float)rndMenu.NextDouble() * 0.7f)
+        {
+            var sp = S("Sprites/Plataformas/" + plantasMenu[rndMenu.Next(plantasMenu.Length)]);
+            float esc = 0.75f + (float)rndMenu.NextDouble() * 0.3f;
+            var pl = Dibujo(sp.name, sp, null, new Vector3(x, -3.15f + sp.bounds.size.y * esc * 0.3f, 0), esc, 12, rndMenu.NextDouble() < 0.5);
+            pl.color = new Color(0.8f, 0.8f, 0.9f);
+        }
         LuzPunto(ceiba.transform, new Vector3(0, 4.5f, 0), 6f, 0.8f, new Color(1f, 0.85f, 0.55f));
         Particulas("Polen", ceiba.transform, new Vector3(0, 5f, 0), new Color(1f, 0.85f, 0.4f), new Color(1f, 0.6f, 0.8f), 4f, 0.4f, 0.14f, 0.05f, 8, 2.5f, 8);
 
@@ -313,7 +326,7 @@ public static class ConstructorEscenas
         var opciones = UIFabrica.Boton("Opciones", t, "Opciones", col, new Vector2(0, -260), tam, 40);
         var creditos = UIFabrica.Boton("Creditos", t, "Créditos", col, new Vector2(0, -365), tam, 40);
         var salir = UIFabrica.Boton("Salir", t, "Salir", col, new Vector2(0, -470), tam, 40);
-        UIFabrica.Texto("Version", t, "Avance 1 · Nivel 1 jugable", 26, new Color(1, 1, 1, 0.55f), TextAnchor.LowerLeft,
+        UIFabrica.Texto("Version", t, "Versión 1.0", 26, new Color(1, 1, 1, 0.55f), TextAnchor.LowerLeft,
             new Vector2(0, 0), new Vector2(24, 20), new Vector2(700, 50));
 
         var opc = UIFabrica.PanelOpciones(t);
@@ -333,15 +346,41 @@ public static class ConstructorEscenas
         var v = UIFabrica.Ventana("PanelCreditos", padre, new Vector2(1250, 880), out var raiz);
         var c = new Vector2(0.5f, 0.5f);
         UIFabrica.Texto("Titulo", v, "Créditos", 64, UIFabrica.ColorTitulo, TextAnchor.MiddleCenter, c, new Vector2(0, 360), new Vector2(1100, 90));
-        UIFabrica.Texto("Contenido", v,
+
+        // Área con desplazamiento (rueda del mouse o arrastrar): el texto nunca queda detrás del botón
+        var area = UIFabrica.Rect("Area", v, c, new Vector2(-10, 10), new Vector2(1120, 560), typeof(Image), typeof(RectMask2D), typeof(ScrollRect));
+        var fondoArea = area.GetComponent<Image>();
+        fondoArea.sprite = UIFabrica.SpriteBlanco; fondoArea.color = new Color(0, 0, 0, 0.18f);
+        var contenido = UIFabrica.Rect("Contenido", area, new Vector2(0.5f, 1), Vector2.zero, new Vector2(1060, 0), typeof(VerticalLayoutGroup), typeof(ContentSizeFitter));
+        contenido.anchorMin = new Vector2(0, 1); contenido.anchorMax = new Vector2(1, 1); contenido.offsetMin = new Vector2(30, 0); contenido.offsetMax = new Vector2(-50, 0);
+        var vl = contenido.GetComponent<VerticalLayoutGroup>();
+        vl.padding = new RectOffset(0, 0, 20, 30); vl.childControlHeight = true; vl.childControlWidth = true; vl.childForceExpandHeight = false;
+        contenido.GetComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+        UIFabrica.Texto("Texto", contenido,
             "<color=#FFE07A>Autor</color>\nNoé Chavero (@SekiroK5): diseño, historia, programación, arte y sonido\n\n" +
-            "<color=#FFE07A>Herramientas</color>\nUnity 6.6 · Google Flow (Nano Banana) para personajes, sprites y fondos · Visual Studio Code · Git y GitHub\n\n" +
-            "<color=#FFE07A>Recursos externos</color>\nFuente Baloo 2, de Ek Type (SIL Open Font License 1.1)\n" +
-            "Arte generado con Google Flow a partir de mis descripciones (uso conforme a sus términos)\n" +
-            "Música y efectos: sintetizados por código para este juego\n\n" +
+            "<color=#FFE07A>Herramientas</color>\nUnity 6.6\nGoogle Flow (Nano Banana): personajes, sprites, fondos y logotipo\nVisual Studio Code · Git y GitHub · itch.io\n\n" +
+            "<color=#FFE07A>Recursos externos</color>\nFuente Baloo 2, de Ek Type (SIL Open Font License 1.1)\nArte generado con Google Flow a partir de mis descripciones (uso conforme a sus términos)\nMúsica y efectos: sintetizados por código para este juego\n\n" +
+            "<color=#FFE07A>Contenido educativo</color>\nLa fotosíntesis: lo que entra a la planta, lo que produce,\nlo que la contamina y cómo se reparte la energía\n\n" +
             "<color=#FFE07A>Materia</color>\nCreación de Videojuegos · Recuperación 1, Unidad 2",
-            32, UIFabrica.ColorTexto, TextAnchor.UpperCenter, c, new Vector2(0, -30), new Vector2(1100, 640));
-        cerrar = UIFabrica.Boton("Cerrar", v, "Volver", c, new Vector2(0, -360), new Vector2(320, 90));
+            32, UIFabrica.ColorTexto, TextAnchor.UpperCenter, c, Vector2.zero, new Vector2(1060, 100));
+
+        // Barra de desplazamiento a la derecha
+        var barra = UIFabrica.Rect("Barra", area, new Vector2(1, 0.5f), new Vector2(-6, 0), new Vector2(16, 540), typeof(Image), typeof(Scrollbar));
+        barra.GetComponent<Image>().sprite = UIFabrica.SpriteBlanco; barra.GetComponent<Image>().color = new Color(1, 1, 1, 0.12f);
+        var zona = UIFabrica.Rect("Zona", barra, c, Vector2.zero, Vector2.zero); UIFabrica.Estirar(zona);
+        var manija = UIFabrica.Imagen("Manija", zona, UIFabrica.SpriteBlanco, new Color(0.7f, 1f, 0.55f, 0.8f), c, Vector2.zero, Vector2.zero);
+        UIFabrica.Estirar((RectTransform)manija.transform);
+        manija.raycastTarget = true;
+        var sb = barra.GetComponent<Scrollbar>();
+        sb.handleRect = (RectTransform)manija.transform; sb.targetGraphic = manija; sb.direction = Scrollbar.Direction.BottomToTop;
+
+        var scroll = area.GetComponent<ScrollRect>();
+        scroll.content = contenido; scroll.viewport = area; scroll.horizontal = false; scroll.vertical = true;
+        scroll.movementType = ScrollRect.MovementType.Clamped; scroll.scrollSensitivity = 30;
+        scroll.verticalScrollbar = sb; scroll.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.AutoHide;
+
+        UIFabrica.Texto("Ayuda", v, "Usa la rueda del mouse para ver todo", 22, new Color(1, 1, 1, 0.5f), TextAnchor.MiddleCenter, c, new Vector2(0, -300), new Vector2(800, 30));
+        cerrar = UIFabrica.Boton("Cerrar", v, "Volver", c, new Vector2(0, -370), new Vector2(320, 84));
         return raiz;
     }
 
