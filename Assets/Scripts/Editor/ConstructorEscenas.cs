@@ -409,6 +409,9 @@ public static class ConstructorEscenas
         var florTutorial = Flor(19f, 0f);
         Flor(35.5f, 0f);
         Flor(55f, 1f);
+        // Semillas secretas: muy altas, solo se alcanzan con el impulso de las flores 2 y 3
+        Secreta(35.5f, 6.7f);
+        Secreta(55f, 7.6f);
         Flor(91f, 0f);
         Brote(25f, 0f);
         Brote(50.5f, 1f);
@@ -449,7 +452,8 @@ public static class ConstructorEscenas
         // ---------- Cámara ----------
         var seg = cam.gameObject.AddComponent<CamaraSeguir>();
         seg.objetivo = lumi.transform;
-        seg.limiteIzquierdo = -7.5f; seg.limiteDerecho = 99.5f; seg.limiteInferior = 1.8f; seg.limiteSuperior = 12f;
+        seg.limiteIzquierdo = -7.5f; seg.limiteDerecho = 99.5f; seg.limiteInferior = 2.6f; seg.limiteSuperior = 12f;
+        seg.alturaExtra = 2.6f;
         cam.transform.position = new Vector3(0, 2.5f, -10);
 
         // ---------- Flecha de objetivo ----------
@@ -548,6 +552,12 @@ public static class ConstructorEscenas
         float top = y - altoPieza * 0.8f;
         tierra.transform.position = new Vector3((x0 + x1) / 2, (top - 12f) / 2, 0);
         tierra.transform.localScale = new Vector3((x1 - x0 - 0.5f) / tierra.sprite.bounds.size.x, (top + 12f) / tierra.sprite.bounds.size.y, 1);
+        // Franja de tierra por encima de la parte baja de las piezas: así no se notan las uniones entre bloques
+        var cubre = Dibujo("Tierra continua", S("UI/blanco"), suelo, Vector3.zero, 1, 12);
+        cubre.color = new Color(0.1f, 0.07f, 0.11f);
+        float arriba = y - 0.42f, abajo = y - altoPieza;
+        cubre.transform.position = new Vector3((x0 + x1) / 2, (arriba + abajo) / 2, 0);
+        cubre.transform.localScale = new Vector3((x1 - x0 - 0.9f) / cubre.sprite.bounds.size.x, (arriba - abajo) / cubre.sprite.bounds.size.y, 1);
     }
 
     static void Pieza(Transform padre, Sprite s, float x, float ySuperficie, float lineaPasto, int orden, float escalaX = 1)
@@ -634,6 +644,21 @@ public static class ConstructorEscenas
         return go.AddComponent<Rocio>();
     }
 
+    static void Secreta(float x, float y)
+    {
+        var go = new GameObject("Semilla secreta");
+        go.transform.SetParent(gotas, false);
+        go.transform.position = new Vector3(x, y, 0);
+        var col = go.AddComponent<CircleCollider2D>();
+        col.isTrigger = true; col.radius = 0.55f;
+        var sr = Dibujo("Sprite", S("Sprites/Objetos/obj_semilla_luz"), go.transform, new Vector3(0, -0.45f, 0), 0.55f, 15);
+        var f = sr.gameObject.AddComponent<Flotar>();
+        f.altura = 0.15f; f.pulso = 0.08f;
+        LuzPunto(go.transform, Vector3.zero, 2.8f, 1.2f, new Color(1f, 0.85f, 0.35f));
+        Particulas("Brillo", go.transform, Vector3.zero, new Color(1f, 0.9f, 0.4f), new Color(1f, 1f, 0.8f), 1.2f, 0.6f, 0.14f, -0.1f, 10, 0.4f, 16);
+        go.AddComponent<SemillaSecreta>();
+    }
+
     static FlorDormida Flor(float x, float ySuelo)
     {
         var go = new GameObject("Flor dormida");
@@ -684,7 +709,7 @@ public static class ConstructorEscenas
         go.transform.position = new Vector3(x, ySuelo, 0);
         var sr = Dibujo("Sprite", S("Sprites/Objetos/obj_brote_apagado"), go.transform, new Vector3(0, -0.05f, 0), 0.6f, 13);
         var col = go.AddComponent<BoxCollider2D>();
-        col.isTrigger = true; col.size = new Vector2(1f, 2.5f); col.offset = new Vector2(0, 1.2f);
+        col.isTrigger = true; col.size = new Vector2(1.2f, 16f); col.offset = new Vector2(0, 7.5f);  // Toda la altura: se activa aunque Lumi pase por arriba
         var cp = go.AddComponent<Checkpoint>();
         cp.render = sr;
         cp.apagado = S("Sprites/Objetos/obj_brote_apagado");
@@ -799,8 +824,9 @@ public static class ConstructorEscenas
         UIFabrica.Imagen("Icono semilla", hud.transform, S("Sprites/Objetos/obj_semilla_luz"), Color.white, new Vector2(0, 1), new Vector2(26, -16), new Vector2(56, 72));
         plaga.textoMunicion = UIFabrica.Texto("Municion", hud.transform, "x 32", 50, UIFabrica.ColorDorado, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(96, -14), new Vector2(200, 76));
         UIFabrica.Texto("Etiqueta municion", hud.transform, "semillas", 24, new Color(1, 1, 1, 0.6f), TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(250, -38), new Vector2(160, 40));
-        plaga.hojas = new Image[3];
-        for (int i = 0; i < 3; i++)
+        plaga.vidas = 5;
+        plaga.hojas = new Image[5];
+        for (int i = 0; i < 5; i++)
             plaga.hojas[i] = UIFabrica.Imagen("Hoja " + (i + 1), hud.transform, S("Sprites/Objetos/obj_hoja_vida"), Color.white, new Vector2(0, 1), new Vector2(26 + i * 62, -98), new Vector2(54, 54));
         nivel.textoPuntaje = UIFabrica.Texto("Puntaje", hud.transform, "Puntaje: 0", 32, UIFabrica.ColorDorado, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(26, -160), new Vector2(380, 44));
         nivel.textoTiempo = UIFabrica.Texto("Tiempo", t, "0:00", 44, UIFabrica.ColorTexto, TextAnchor.MiddleRight, new Vector2(1, 1), new Vector2(-150, -40), new Vector2(200, 70));
@@ -809,7 +835,6 @@ public static class ConstructorEscenas
         plaga.textoOleada = UIFabrica.Texto("Oleada", mision.transform, "Nivel 2 · La Plaga", 28, UIFabrica.ColorDorado, TextAnchor.MiddleCenter, c, new Vector2(0, 50), new Vector2(900, 40));
         plaga.textoConsigna = UIFabrica.Texto("Consigna", mision.transform, "", 40, UIFabrica.ColorTitulo, TextAnchor.MiddleCenter, c, new Vector2(0, 2), new Vector2(900, 56));
         plaga.textoAciertos = UIFabrica.Texto("Aciertos", mision.transform, "", 30, new Color(0.65f, 0.88f, 1f), TextAnchor.MiddleCenter, c, new Vector2(0, -50), new Vector2(900, 40));
-        plaga.dialogo = DialogoNivel(t);
 
         // Recarga educativa: aparece al fallar, con la pista correcta
         var rec = UIFabrica.Imagen("PanelRecarga", t, UIFabrica.SpriteDialogo, new Color(1f, 0.92f, 0.88f, 0.97f), new Vector2(0.5f, 0.5f), new Vector2(0, -40), new Vector2(1100, 190), true);
@@ -821,8 +846,104 @@ public static class ConstructorEscenas
         plaga.barraRecarga = barra;
         plaga.panelRecarga = rec.gameObject;
 
+        // Aviso grande al superar una oleada
+        var aviso = UIFabrica.Imagen("Aviso oleada", t, UIFabrica.SpritePanel, Color.white, c, new Vector2(0, 80), new Vector2(760, 150), true);
+        plaga.textoAvisoOleada = UIFabrica.Texto("Texto", aviso.transform, "", 64, UIFabrica.ColorTitulo, TextAnchor.MiddleCenter, c, Vector2.zero, new Vector2(720, 120));
+        plaga.avisoOleada = aviso.gameObject;
+
+        plaga.spriteEspora = S("Sprites/Objetos/obj_espora");
+        plaga.spriteOruga = S("Sprites/Objetos/obj_oruga");
+        plaga.spriteHongo = S("Sprites/Objetos/obj_hongo");
+        plaga.pantallaOleada = PantallaOleada(t);
+        plaga.pantallaExplicacion = PantallaExplicacion(t);
+        plaga.pantallaComoJugar = ComoJugarNivel2(t, out plaga.demo);
         PanelesNivel(t, nivel, "A/D caminar · Espacio saltar · Mouse apuntar · Clic lanzar");
         Guardar("Nivel2");
+    }
+
+
+    /// <summary>Ventana base de las pantallas modales: título, botón y el componente PantallaModal.</summary>
+    static (PantallaModal p, RectTransform v) Modal(Transform t, string nombre, Vector2 tam)
+    {
+        var c = new Vector2(0.5f, 0.5f);
+        var v = UIFabrica.Ventana(nombre, t, tam, out var raiz);
+        var p = raiz.AddComponent<PantallaModal>();
+        p.raiz = raiz;
+        p.titulo = UIFabrica.Texto("Titulo", v, "", 58, UIFabrica.ColorTitulo, TextAnchor.MiddleCenter, c, new Vector2(0, tam.y / 2 - 70), new Vector2(tam.x - 80, 80));
+        p.boton = UIFabrica.Boton("Boton", v, "", c, new Vector2(0, -tam.y / 2 + 75), new Vector2(560, 92), 40);
+        p.textoBoton = p.boton.GetComponentInChildren<Text>();
+        return (p, v);
+    }
+
+    /// <summary>Nivel 2 · Cómo se juega: demostración animada a la izquierda y tabla de figuras por color a la derecha.</summary>
+    static PantallaModal ComoJugarNivel2(Transform t, out DemoAnimada demo)
+    {
+        var c = new Vector2(0.5f, 0.5f);
+        var (p, v) = Modal(t, "PantallaComoJugar", new Vector2(1560, 900));
+
+        // Demostración animada (como un video corto, en bucle)
+        var area = UIFabrica.Imagen("Demo", v, UIFabrica.SpriteBlanco, new Color(0.06f, 0.05f, 0.12f, 0.9f), c, new Vector2(-420, 10), new Vector2(600, 560));
+        var art = (RectTransform)area.transform;
+        demo = area.gameObject.AddComponent<DemoAnimada>();
+        demo.area = art;
+        UIFabrica.Texto("Rotulo", art, "Así se juega", 26, new Color(1, 1, 1, 0.6f), TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(14, -8), new Vector2(300, 40));
+        demo.esporaSi = UIFabrica.Imagen("Espora si", art, S("Sprites/Objetos/obj_espora"), Color.white, c, Vector2.zero, new Vector2(84, 84));
+        demo.esporaNo = UIFabrica.Imagen("Espora no", art, S("Sprites/Objetos/obj_espora"), Color.white, c, Vector2.zero, new Vector2(84, 84));
+        demo.etiquetaSi = UIFabrica.Texto("Etiqueta si", art, "", 26, UIFabrica.ColorTexto, TextAnchor.MiddleCenter, c, Vector2.zero, new Vector2(200, 34));
+        demo.etiquetaNo = UIFabrica.Texto("Etiqueta no", art, "", 26, UIFabrica.ColorTexto, TextAnchor.MiddleCenter, c, Vector2.zero, new Vector2(200, 34));
+        demo.marcaNo = UIFabrica.Texto("Marca no", art, "¡Déjala pasar!", 26, new Color(1f, 0.55f, 0.55f), TextAnchor.MiddleCenter, c, Vector2.zero, new Vector2(240, 34));
+        demo.lumi = UIFabrica.Imagen("Lumi", art, S("Sprites/Lumi/lumi_lanzar_01"), Color.white, c, Vector2.zero, new Vector2(120, 104));
+        demo.semilla = UIFabrica.Imagen("Semilla", art, S("Sprites/Objetos/obj_semilla_luz"), Color.white, c, Vector2.zero, new Vector2(30, 38));
+        demo.mira = UIFabrica.Imagen("Mira", art, S("UI/mira"), Color.white, c, Vector2.zero, new Vector2(70, 70));
+        demo.puntos = UIFabrica.Texto("Puntos", art, "+50", 36, UIFabrica.ColorDorado, TextAnchor.MiddleCenter, c, Vector2.zero, new Vector2(120, 44));
+        UIFabrica.Texto("Controles", v, "Mouse: apuntar · Clic: lanzar · A/D: caminar · Espacio: saltar", 24, new Color(1, 1, 1, 0.7f), TextAnchor.MiddleCenter, c, new Vector2(-420, -300), new Vector2(620, 40));
+
+        // Tabla: cada color es un grupo y cada figura es siempre el mismo concepto
+        string[] tipos = { "obj_espora", "obj_oruga", "obj_hongo" };
+        var filas = new[] { Faccion.Entra, Faccion.Produce, Faccion.Contamina };
+        for (int f = 0; f < 3; f++)
+        {
+            float y = 230 - f * 190;
+            var col = Nivel2Plaga.ColorDe(filas[f]);
+            string hex = ColorUtility.ToHtmlStringRGB(col);
+            UIFabrica.Texto("Grupo " + f, v, $"<color=#{hex}>{Nivel2Plaga.ColorNombre(filas[f])}</color> · {Nivel2Plaga.Significado(filas[f])}", 28, UIFabrica.ColorTexto, TextAnchor.MiddleLeft, c, new Vector2(330, y), new Vector2(700, 40));
+            for (int i = 0; i < 3; i++)
+            {
+                var fig = System.Array.Find(Nivel2Plaga.Figuras, x => x.faccion == filas[f] && (int)x.tipo == i);
+                float x0 = 90 + i * 210;
+                UIFabrica.Imagen($"Figura {f}{i}", v, S("Sprites/Objetos/" + tipos[i]), col, c, new Vector2(x0, y - 70), new Vector2(84, 84));
+                UIFabrica.Texto($"Nombre {f}{i}", v, fig.concepto, 26, UIFabrica.ColorTexto, TextAnchor.MiddleLeft, c, new Vector2(x0 + 110, y - 70), new Vector2(120, 40));
+            }
+        }
+        UIFabrica.Texto("Puntos", v, "Color de la oleada: <color=#9BFF7A>+50</color>   ·   Otro color: <color=#FF7A7A>-20</color> y recargas", 26, UIFabrica.ColorTexto, TextAnchor.MiddleCenter, c, new Vector2(330, -330), new Vector2(720, 40));
+        return p;
+    }
+
+    /// <summary>Pantalla corta antes de cada oleada: el color y sus tres figuras.</summary>
+    static PantallaModal PantallaOleada(Transform t)
+    {
+        var c = new Vector2(0.5f, 0.5f);
+        var (p, v) = Modal(t, "PantallaOleada", new Vector2(1100, 620));
+        p.texto = UIFabrica.Texto("Texto", v, "", 34, UIFabrica.ColorTexto, TextAnchor.MiddleCenter, c, new Vector2(0, 150), new Vector2(1000, 60));
+        p.iconos = new Image[3];
+        p.nombres = new Text[3];
+        for (int i = 0; i < 3; i++)
+        {
+            p.iconos[i] = UIFabrica.Imagen("Figura " + i, v, S("Sprites/Objetos/obj_espora"), Color.white, c, new Vector2(-300 + i * 300, 20), new Vector2(130, 130));
+            p.nombres[i] = UIFabrica.Texto("Nombre " + i, v, "", 34, UIFabrica.ColorTexto, TextAnchor.MiddleCenter, c, new Vector2(-300 + i * 300, -80), new Vector2(260, 50));
+        }
+        return p;
+    }
+
+    /// <summary>Explicación del Abuelo Ceiba al terminar cada oleada.</summary>
+    static PantallaModal PantallaExplicacion(Transform t)
+    {
+        var c = new Vector2(0.5f, 0.5f);
+        var (p, v) = Modal(t, "PantallaExplicacion", new Vector2(1500, 800));
+        var marco = UIFabrica.Imagen("Marco retrato", v, UIFabrica.SpriteDialogo, new Color(0.45f, 0.3f, 0.2f), c, new Vector2(-560, 40), new Vector2(260, 320), true);
+        UIFabrica.Imagen("Retrato", marco.transform, S("Sprites/Ceiba/ceiba_retrato"), Color.white, c, Vector2.zero, new Vector2(230, 290));
+        p.texto = UIFabrica.Texto("Texto", v, "", 32, UIFabrica.ColorTexto, TextAnchor.MiddleLeft, c, new Vector2(140, 30), new Vector2(1060, 520));
+        return p;
     }
 
     /// <summary>Usa el fondo de Flow del nivel si ya existe; si no, el del Nivel 1 (teñido).</summary>
@@ -886,6 +1007,7 @@ public static class ConstructorEscenas
         var o = go.AddComponent<Objetivo>();
         o.render = r;
         o.etiqueta = txt;
+        o.fondoEtiqueta = fondo;
         o.comportamiento = comp;
         go.SetActive(false);
         return o;
@@ -909,6 +1031,57 @@ public static class ConstructorEscenas
     // ======================================================================================
     // Nivel 3: El Corazón de la Ceiba (puzzle)
     // ======================================================================================
+
+    // Datos de cada raíz del Nivel 3: camino (columna, fila, lado de entrada, lado de salida) y piezas
+    // Lados: 0 arriba, 1 derecha, 2 abajo, 3 izquierda. Las piezas: (paso, texto, curva, explicación si es distractor)
+    class DatosRaiz
+    {
+        public string nombre, explicacion;
+        public string[] pistas;
+        public (int col, int fila, int ent, int sal)[] ruta;
+        public (int paso, string texto, bool curva, string expl)[] piezas;
+    }
+
+    static readonly DatosRaiz[] Raices =
+    {
+        new DatosRaiz {
+            nombre = "La raíz del agua",
+            explicacion = "El agua y los minerales entran por la raíz. Después suben por el tallo, dentro de unos tubitos llamados XILEMA, y llegan hasta las hojas.\n\nSin esa agua, la hoja no podría hacer la fotosíntesis.",
+            pistas = new[] { "", "Todo empieza abajo: primero la raíz absorbe el agua del suelo.", "Cuando la raíz ya tiene el agua, esta sube por el tallo.", "Al final del tallo, el agua llega a las hojas." },
+            ruta = new[] { (0, 0, 3, 1), (1, 0, 3, 0), (1, 1, 2, 0) },
+            piezas = new[] {
+                (1, "La raíz absorbe agua", false, ""),
+                (2, "El agua sube por el tallo", true, ""),
+                (3, "El agua llega a las hojas", false, ""),
+                (0, "El agua baja de la hoja", true, "en la planta el agua SUBE desde la raíz hasta la hoja."),
+                (0, "La raíz absorbe humo", false, "la raíz absorbe agua y minerales del suelo, nunca humo."),
+            } },
+        new DatosRaiz {
+            nombre = "La raíz de la luz",
+            explicacion = "En la hoja, la CLOROFILA atrapa la luz del sol. Esa energía une el agua con el CO2 y así se forma la GLUCOSA, el alimento de la planta.\n\nLo que sobra, el OXÍGENO, sale al aire.",
+            pistas = new[] { "", "Primero hace falta energía: la clorofila capta la luz.", "Con esa energía, la hoja une el agua con el CO2.", "De esa unión se forma la glucosa.", "Al final sale lo que sobra: el oxígeno." },
+            ruta = new[] { (0, 2, 3, 1), (1, 2, 3, 2), (1, 1, 0, 1), (2, 1, 3, 2) },
+            piezas = new[] {
+                (1, "La clorofila capta la luz", false, ""),
+                (2, "La luz une agua y CO2", true, ""),
+                (3, "Se forma la glucosa", true, ""),
+                (4, "Sale oxígeno al aire", true, ""),
+                (0, "La hoja absorbe oxígeno", false, "en la fotosíntesis el oxígeno SALE de la hoja; lo que entra es el CO2."),
+            } },
+        new DatosRaiz {
+            nombre = "La raíz de la vida",
+            explicacion = "La glucosa viaja por otros tubitos llamados FLOEMA y llega a toda la planta.\n\nCon esa energía la planta crece, florece y da frutos con semillas, de las que nacen plantas nuevas.",
+            pistas = new[] { "", "Primero, la glucosa recién hecha entra a la savia.", "La savia la reparte por el floema a toda la planta.", "Con esa energía, la planta crece.", "Cuando ya creció, florece y da semillas." },
+            ruta = new[] { (0, 1, 3, 0), (0, 2, 2, 1), (1, 2, 3, 1), (2, 2, 3, 2) },
+            piezas = new[] {
+                (1, "La glucosa entra a la savia", true, ""),
+                (2, "El floema la reparte", true, ""),
+                (3, "La planta crece", false, ""),
+                (4, "Florece y da semillas", true, ""),
+                (0, "La glucosa sale al aire", false, "lo que sale al aire es el oxígeno; la glucosa se queda dentro de la planta."),
+                (0, "La flor capta luz de noche", true, "de noche no hay luz, y la luz la capta la clorofila de las hojas."),
+            } },
+    };
 
     static void ConstruirNivel3()
     {
@@ -940,85 +1113,121 @@ public static class ConstructorEscenas
 
         var mision = UIFabrica.Imagen("Mision", t, UIFabrica.SpritePanel, Color.white, new Vector2(0.5f, 1), new Vector2(0, -24), new Vector2(940, 170), true);
         UIFabrica.Texto("Numero", mision.transform, "Nivel 3 · El Corazón de la Ceiba", 28, UIFabrica.ColorDorado, TextAnchor.MiddleCenter, c, new Vector2(0, 50), new Vector2(900, 40));
-        UIFabrica.Texto("Mision", mision.transform, "Lleva la savia de luz de la raíz (A) a la flor (B)", 38, UIFabrica.ColorTitulo, TextAnchor.MiddleCenter, c, new Vector2(0, 2), new Vector2(900, 56));
-        UIFabrica.Texto("Ayuda", mision.transform, "Ordena los pasos de la fotosíntesis · sin prisa, no hay tiempo límite", 26, new Color(0.65f, 0.88f, 1f), TextAnchor.MiddleCenter, c, new Vector2(0, -50), new Vector2(900, 40));
+        puzzle.textoRaiz = UIFabrica.Texto("Raiz", mision.transform, "", 40, UIFabrica.ColorTitulo, TextAnchor.MiddleCenter, c, new Vector2(0, 2), new Vector2(900, 56));
+        UIFabrica.Texto("Ayuda", mision.transform, "Ordena los pasos de la raíz (A) a la flor (B) · sin tiempo límite", 26, new Color(0.65f, 0.88f, 1f), TextAnchor.MiddleCenter, c, new Vector2(0, -50), new Vector2(900, 40));
 
-        // ---------- Tablero 3x3: el camino tiene forma de S ----------
+        UIFabrica.Texto("Ayuda bandeja", t, "Arrastra para mover o intercambiar · Clic derecho o R para girar", 26, UIFabrica.ColorTexto, TextAnchor.MiddleCenter, c, new Vector2(470, 82), new Vector2(900, 40));
+        puzzle.raices = new Nivel3Puzzle.Raiz[Raices.Length];
+        for (int i = 0; i < Raices.Length; i++) puzzle.raices[i] = TableroRaiz(t, puzzle, Raices[i], i);
+
+        // Flor del corazón: aparece al despertar las tres raíces
+        var brillo = UIFabrica.Imagen("Brillo corazon", t, S("UI/particula"), new Color(1, 1, 0.7f, 0), c, new Vector2(0, -120), new Vector2(700, 700));
+        puzzle.brilloCorazon = brillo;
+        var florC = UIFabrica.Imagen("Flor del corazon", t, S("Sprites/Objetos/obj_flor_meta"), Color.white, c, new Vector2(0, -120), new Vector2(420, 420));
+        puzzle.florCorazon = (RectTransform)florC.transform;
+
+        puzzle.botonEnviar = UIFabrica.Boton("Enviar savia", t, "Enviar savia", c, new Vector2(470, -440), new Vector2(460, 96), 44);
+        puzzle.dialogo = DialogoNivel(t);
+        puzzle.pantallaExplicacion = PantallaExplicacion(t);
+        puzzle.pantallaComoJugar = ComoJugarNivel3(t);
+        PanelesNivel(t, nivel, "Arrastrar: mover · Clic derecho o R: girar · Enviar savia: probar");
+        Guardar("Nivel3");
+    }
+
+    /// <summary>Tablero de una raíz: casillas del camino, uniones, A y B, bandeja y sus piezas.</summary>
+    static Nivel3Puzzle.Raiz TableroRaiz(Transform t, Nivel3Puzzle puzzle, DatosRaiz d, int indice)
+    {
+        var c = new Vector2(0.5f, 0.5f);
         const float celda = 190, paso = 202;
-        var tablero = UIFabrica.Rect("Tablero", t, c, new Vector2(-440, -150), new Vector2(paso * 3, paso * 3));
+        var raizGO = UIFabrica.Rect("Raiz " + (indice + 1), t, c, Vector2.zero, new Vector2(1920, 1080));
+        var datos = new Nivel3Puzzle.Raiz { nombre = d.nombre, explicacion = d.explicacion.Replace("\\n", "\n"), pistas = d.pistas, raiz = raizGO.gameObject };
+
+        var tablero = UIFabrica.Rect("Tablero", raizGO, c, new Vector2(-440, -150), new Vector2(paso * 3, paso * 3));
         UIFabrica.Imagen("Corteza", tablero, UIFabrica.SpritePanel, new Color(0.35f, 0.24f, 0.16f, 0.85f), c, Vector2.zero, new Vector2(paso * 3 + 40, paso * 3 + 40), true);
         Vector2 Pos(int col, int fila) => new Vector2((col - 1) * paso, (fila - 1) * paso);
+        Vector2Int Vecino(int col, int fila, int lado) => lado == 0 ? new Vector2Int(col, fila + 1) : lado == 1 ? new Vector2Int(col + 1, fila) : lado == 2 ? new Vector2Int(col, fila - 1) : new Vector2Int(col - 1, fila);
 
-        // (columna, fila, entrada, salida) en orden de A a B. Lados: 0 arriba, 1 derecha, 2 abajo, 3 izquierda
-        var ruta = new (int col, int fila, int ent, int sal)[] { (0, 0, 3, 1), (1, 0, 3, 0), (1, 1, 2, 0), (1, 2, 2, 1), (2, 2, 3, 1) };
-        puzzle.camino = new RanuraRaiz[ruta.Length];
+        var ruta = d.ruta;
+        var a = Vecino(ruta[0].col, ruta[0].fila, ruta[0].ent);
+        var b = Vecino(ruta[ruta.Length - 1].col, ruta[ruta.Length - 1].fila, ruta[ruta.Length - 1].sal);
+        datos.camino = new RanuraRaiz[ruta.Length];
         for (int fila = 0; fila < 3; fila++)
             for (int col = 0; col < 3; col++)
             {
                 int i = System.Array.FindIndex(ruta, r => r.col == col && r.fila == fila);
-                if (i < 0)
-                {
-                    UIFabrica.Imagen($"Corteza {col},{fila}", tablero, S("UI/pieza"), new Color(0.45f, 0.38f, 0.32f, 0.9f), c, Pos(col, fila), new Vector2(celda, celda));
-                    continue;
-                }
-                puzzle.camino[i] = Ranura($"Tramo {i + 1}", tablero, Pos(col, fila), celda, true, i + 1, ruta[i].ent, ruta[i].sal);
+                if (i >= 0) { datos.camino[i] = Ranura($"Tramo {i + 1}", tablero, Pos(col, fila), celda, true, i + 1, ruta[i].ent, ruta[i].sal); continue; }
+                if (new Vector2Int(col, fila) == b) continue;   // Ahí va la flor
+                UIFabrica.Imagen($"Corteza {col},{fila}", tablero, S("UI/pieza"), new Color(0.45f, 0.38f, 0.32f, 0.9f), c, Pos(col, fila), new Vector2(celda, celda));
             }
 
-        // Uniones fijas que se iluminan: A→1, 1→2, 2→3, 3→4, 4→5, 5→B
         var uniones = new System.Collections.Generic.List<Image>();
-        Image Union(Vector2 a, Vector2 b)
+        void Union(Vector2 p1, Vector2 p2, float m1, float m2)
         {
-            var medio = (a + b) / 2;
-            bool horizontal = Mathf.Abs(a.x - b.x) > Mathf.Abs(a.y - b.y);
-            var img = UIFabrica.Imagen("Union", tablero, UIFabrica.SpriteBlanco, Color.white, c, medio, horizontal ? new Vector2(Mathf.Abs(a.x - b.x) - celda + 10, 34) : new Vector2(34, Mathf.Abs(a.y - b.y) - celda + 10));
-            uniones.Add(img);
-            return img;
+            bool horizontal = Mathf.Abs(p1.x - p2.x) > Mathf.Abs(p1.y - p2.y);
+            float largo = (horizontal ? Mathf.Abs(p1.x - p2.x) : Mathf.Abs(p1.y - p2.y)) - m1 - m2 + 16;
+            var dir = horizontal ? new Vector2(Mathf.Sign(p2.x - p1.x), 0) : new Vector2(0, Mathf.Sign(p2.y - p1.y));
+            var medio = p1 + dir * (m1 - 8 + largo / 2);
+            uniones.Add(UIFabrica.Imagen("Union", tablero, UIFabrica.SpriteBlanco, Color.white, c, medio, horizontal ? new Vector2(largo, 34) : new Vector2(34, largo)));
         }
-        Vector2 posA = Pos(0, 0) + new Vector2(-paso, 0), posB = Pos(2, 2) + new Vector2(paso, 0);
-        Union(posA + new Vector2(60, 0), Pos(0, 0));
-        for (int i = 0; i < ruta.Length - 1; i++) Union(Pos(ruta[i].col, ruta[i].fila), Pos(ruta[i + 1].col, ruta[i + 1].fila));
-        Union(Pos(2, 2), posB - new Vector2(60, 0));
-        puzzle.uniones = uniones.ToArray();
+        Vector2 posA = Pos(a.x, a.y), posB = Pos(b.x, b.y);
+        Union(posA, Pos(ruta[0].col, ruta[0].fila), 75, celda / 2);
+        for (int i = 0; i < ruta.Length - 1; i++) Union(Pos(ruta[i].col, ruta[i].fila), Pos(ruta[i + 1].col, ruta[i + 1].fila), celda / 2, celda / 2);
+        Union(Pos(ruta[ruta.Length - 1].col, ruta[ruta.Length - 1].fila), posB, celda / 2, 80);
+        datos.uniones = uniones.ToArray();
 
-        // A: la raíz, con Lumi; B: la flor del corazón
-        var a = UIFabrica.Imagen("A raiz", tablero, S("UI/ranura"), new Color(0.6f, 0.9f, 1f), c, posA, new Vector2(150, 150));
-        UIFabrica.Texto("Letra", a.transform, "A\nRaíz", 34, UIFabrica.ColorTexto, TextAnchor.MiddleCenter, c, Vector2.zero, new Vector2(150, 150));
-        UIFabrica.Imagen("Lumi", tablero, S("Sprites/Lumi/lumi_reposo_00"), Color.white, c, posA + new Vector2(0, 160), new Vector2(150, 130));
-        puzzle.puntoA = (RectTransform)a.transform;
-        var brillo = UIFabrica.Imagen("Brillo flor", tablero, S("UI/particula"), new Color(1, 1, 0.7f, 0), c, posB, new Vector2(320, 320));
-        puzzle.brilloFlor = brillo;
-        var flor = UIFabrica.Imagen("B flor", tablero, S("Sprites/Objetos/obj_flor_meta"), Color.white, c, posB, new Vector2(170, 170));
-        UIFabrica.Texto("Letra", flor.transform, "B", 44, UIFabrica.ColorTexto, TextAnchor.MiddleCenter, c, new Vector2(0, -110), new Vector2(150, 60));
-        puzzle.flor = (RectTransform)flor.transform;
-        puzzle.puntoB = (RectTransform)flor.transform;
+        var marcaA = UIFabrica.Imagen("A raiz", tablero, S("UI/ranura"), new Color(0.6f, 0.9f, 1f), c, posA, new Vector2(150, 150));
+        UIFabrica.Texto("Letra", marcaA.transform, "A\nRaíz", 34, UIFabrica.ColorTexto, TextAnchor.MiddleCenter, c, Vector2.zero, new Vector2(150, 150));
+        // Lumi junto a la raíz A (arriba de la marca, o abajo si la A está en la fila de arriba)
+        if (a.x < 0) UIFabrica.Imagen("Lumi", tablero, S("Sprites/Lumi/lumi_reposo_00"), Color.white, c, posA + new Vector2(0, a.y < 2 ? 160 : -160), new Vector2(150, 130));
+        var flor = UIFabrica.Imagen("B flor", tablero, S("Sprites/Objetos/obj_flor_meta"), Color.white, c, posB, new Vector2(160, 160));
+        UIFabrica.Texto("Letra", flor.transform, "B", 40, UIFabrica.ColorTexto, TextAnchor.MiddleCenter, c, new Vector2(0, -95), new Vector2(150, 50));
+        datos.flor = (RectTransform)flor.transform;
 
-        // ---------- Bandeja con las piezas revueltas ----------
-        var bandeja = UIFabrica.Rect("Bandeja", t, c, new Vector2(470, -150), new Vector2(paso * 4, paso * 2));
-        UIFabrica.Imagen("Fondo", bandeja, UIFabrica.SpritePanel, new Color(1, 1, 1, 0.9f), c, Vector2.zero, new Vector2(paso * 4 + 30, paso * 2 + 30), true);
-        UIFabrica.Texto("Ayuda", t, "Arrastra para mover o intercambiar · Clic derecho o R para girar", 26, UIFabrica.ColorTexto, TextAnchor.MiddleCenter, c, new Vector2(470, 82), new Vector2(900, 40));
-        puzzle.bandeja = new RanuraRaiz[8];
-        for (int i = 0; i < 8; i++)
-            puzzle.bandeja[i] = Ranura($"Bandeja {i + 1}", bandeja, new Vector2((i % 4 - 1.5f) * paso, (i < 4 ? 0.5f : -0.5f) * paso), celda, false, 0, 0, 0);
+        // Bandeja: 3 x 2 casillas con las piezas revueltas
+        var bandeja = UIFabrica.Rect("Bandeja", raizGO, c, new Vector2(470, -150), new Vector2(paso * 3, paso * 2));
+        UIFabrica.Imagen("Fondo", bandeja, UIFabrica.SpritePanel, new Color(1, 1, 1, 0.9f), c, Vector2.zero, new Vector2(paso * 3 + 30, paso * 2 + 30), true);
+        datos.bandeja = new RanuraRaiz[6];
+        for (int i = 0; i < 6; i++)
+            datos.bandeja[i] = Ranura($"Bandeja {i + 1}", bandeja, new Vector2((i % 3 - 1) * paso, (i < 3 ? 0.5f : -0.5f) * paso), celda, false, 0, 0, 0);
+        datos.piezas = new PiezaRaiz[d.piezas.Length];
+        for (int i = 0; i < d.piezas.Length; i++)
+            datos.piezas[i] = Pieza(puzzle, datos.bandeja[i], celda, d.piezas[i].paso, d.piezas[i].texto, d.piezas[i].curva, d.piezas[i].expl);
+        return datos;
+    }
 
-        var datos = new (int paso, string texto, bool curva, string expl)[]
-        {
-            (1, "La raíz absorbe agua y minerales", false, ""),
-            (2, "El tallo sube el agua hasta las hojas", true, ""),
-            (3, "La hoja toma CO2 y capta la luz del sol", false, ""),
-            (4, "La hoja produce glucosa y libera oxígeno", true, ""),
-            (5, "La glucosa viaja y la planta crece y florece", false, ""),
-            (0, "La raíz produce glucosa bajo la tierra", true, "la glucosa se fabrica en la hoja con la luz del sol, y bajo la tierra no hay luz."),
-            (0, "La flor absorbe CO2 en la noche", false, "el CO2 entra por los estomas de las hojas, y la fotosíntesis necesita la luz del día."),
-            (0, "La hoja absorbe oxígeno para hacer agua", true, "en la fotosíntesis la hoja LIBERA oxígeno, y el agua la absorbe la raíz."),
-        };
-        puzzle.piezas = new PiezaRaiz[datos.Length];
-        for (int i = 0; i < datos.Length; i++)
-            puzzle.piezas[i] = Pieza(puzzle, puzzle.bandeja[i], celda, datos[i].paso, datos[i].texto, datos[i].curva, datos[i].expl);
+    /// <summary>Nivel 3 · Cómo se juega: demostración animada de arrastrar, girar y enviar la savia.</summary>
+    static PantallaModal ComoJugarNivel3(Transform t)
+    {
+        var c = new Vector2(0.5f, 0.5f);
+        var (p, v) = Modal(t, "PantallaComoJugar", new Vector2(1500, 860));
+        var area = UIFabrica.Imagen("Demo", v, UIFabrica.SpriteBlanco, new Color(0.1f, 0.07f, 0.05f, 0.9f), c, new Vector2(-300, 20), new Vector2(760, 520));
+        var art = (RectTransform)area.transform;
+        var d = area.gameObject.AddComponent<DemoPuzzle>();
+        d.posCasilla = new Vector2(-120, 40);
+        d.posBandeja = new Vector2(220, 40);
+        UIFabrica.Imagen("A", art, S("UI/ranura"), new Color(0.6f, 0.9f, 1f), c, new Vector2(-300, 40), new Vector2(110, 110));
+        UIFabrica.Texto("Letra A", art, "A", 34, UIFabrica.ColorTexto, TextAnchor.MiddleCenter, c, new Vector2(-300, 40), new Vector2(110, 110));
+        d.union = UIFabrica.Imagen("Union", art, UIFabrica.SpriteBlanco, new Color(0.45f, 0.3f, 0.2f), c, new Vector2(-222, 40), new Vector2(46, 30));
+        d.marco = UIFabrica.Imagen("Casilla", art, S("UI/ranura"), new Color(0.75f, 0.6f, 0.4f, 0.95f), c, d.posCasilla, new Vector2(170, 170));
+        var pieza = UIFabrica.Rect("Pieza", art, c, d.posBandeja, new Vector2(160, 160), typeof(Image));
+        pieza.GetComponent<Image>().sprite = S("UI/pieza");
+        d.imagenConducto = UIFabrica.Imagen("Conducto", pieza, S("UI/conducto_recto"), new Color(0.9f, 0.68f, 0.42f), c, Vector2.zero, new Vector2(160, 160));
+        d.conducto = (RectTransform)d.imagenConducto.transform;
+        var placa = UIFabrica.Imagen("Placa", pieza, UIFabrica.SpriteDialogo, new Color(1, 1, 1, 0.9f), c, Vector2.zero, new Vector2(118, 70), true);
+        UIFabrica.Texto("Texto", placa.transform, "La raíz absorbe agua", 18, new Color(0.2f, 0.12f, 0.08f), TextAnchor.MiddleCenter, c, Vector2.zero, new Vector2(110, 64), false);
+        d.pieza = pieza;
+        var boton = UIFabrica.Imagen("Boton", art, UIFabrica.SpriteBoton, Color.white, c, new Vector2(160, -170), new Vector2(300, 70), true);
+        UIFabrica.Texto("Texto", boton.transform, "Enviar savia", 30, UIFabrica.ColorTexto, TextAnchor.MiddleCenter, c, Vector2.zero, new Vector2(300, 70));
+        d.boton = (RectTransform)boton.transform;
+        d.cursor = (RectTransform)UIFabrica.Imagen("Cursor", art, S("UI/cursor"), Color.white, c, Vector2.zero, new Vector2(48, 48)).transform;
+        d.rotulo = UIFabrica.Texto("Rotulo", art, "", 28, UIFabrica.ColorDorado, TextAnchor.MiddleCenter, c, new Vector2(0, 215), new Vector2(740, 50));
 
-        puzzle.botonEnviar = UIFabrica.Boton("Enviar savia", t, "Enviar savia", c, new Vector2(470, -440), new Vector2(460, 96), 44);
-        puzzle.dialogo = DialogoNivel(t);
-        PanelesNivel(t, nivel, "Arrastrar: mover · Clic derecho o R: girar · Enviar savia: probar");
-        Guardar("Nivel3");
+        UIFabrica.Texto("Explicacion", v,
+            "Dentro del tronco hay <color=#9BFF7A>3 raíces</color> revueltas. En cada una, acomoda los pasos en orden para que la savia de luz llegue de la raíz <b>A</b> a la flor <b>B</b>.\n\n" +
+            "• <b>Arrastra</b> para mover o intercambiar piezas.\n• <b>Clic derecho</b> o <b>R</b> para girar.\n• <b>Enviar savia</b> para probar tu camino.\n\n" +
+            "Cuidado: hay piezas que <color=#FF7A7A>no son parte del proceso</color>.\nNo hay tiempo límite: piensa con calma.",
+            28, UIFabrica.ColorTexto, TextAnchor.MiddleLeft, c, new Vector2(450, 20), new Vector2(560, 560));
+        return p;
     }
 
     static RanuraRaiz Ranura(string nombre, Transform padre, Vector2 pos, float tam, bool enCamino, int pasoEsperado, int entrada, int salida)
@@ -1041,8 +1250,8 @@ public static class ConstructorEscenas
         img.sprite = S("UI/pieza");
         img.raycastTarget = true;
         var conducto = UIFabrica.Imagen("Conducto", rt, S(curva ? "UI/conducto_curvo" : "UI/conducto_recto"), Color.white, c, Vector2.zero, new Vector2(tam - 8, tam - 8));
-        var placa = UIFabrica.Imagen("Placa", rt, UIFabrica.SpriteDialogo, new Color(1, 1, 1, 0.8f), c, Vector2.zero, new Vector2(tam - 64, 84), true);
-        var txt = UIFabrica.Texto("Texto", placa.transform, texto, 22, new Color(0.2f, 0.12f, 0.08f), TextAnchor.MiddleCenter, c, Vector2.zero, new Vector2(tam - 74, 80), false);
+        var placa = UIFabrica.Imagen("Placa", rt, UIFabrica.SpriteDialogo, new Color(1, 1, 1, 0.9f), c, Vector2.zero, new Vector2(140, 118), true);
+        var txt = UIFabrica.Texto("Texto", placa.transform, texto, 20, new Color(0.2f, 0.12f, 0.08f), TextAnchor.MiddleCenter, c, Vector2.zero, new Vector2(128, 110), false);
         txt.resizeTextForBestFit = true; txt.resizeTextMinSize = 14; txt.resizeTextMaxSize = 22;
         var p = rt.gameObject.AddComponent<PiezaRaiz>();
         p.paso = paso; p.curva = curva; p.explicacion = expl;
