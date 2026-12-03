@@ -36,7 +36,7 @@ public class Objetivo : MonoBehaviour
         limiteIzq = limIzq;
         limiteDer = limDer;
         ySuelo = suelo;
-        etiqueta.text = concepto;
+        if (etiqueta != null) etiqueta.text = concepto;
         xInicio = transform.position.x;
         yInicio = transform.position.y;
         direccion = Random.value < 0.5f ? -1 : 1;

@@ -185,6 +185,11 @@ public class Nivel2Plaga : MonoBehaviour
     void Update()
     {
         if (!Jugando) return;
+        // Modo de prueba (solo con ?prueba=1): la tecla N cuenta como un acierto, para revisar rápido el flujo de oleadas
+        if (Escenas.ModoPrueba && UnityEngine.InputSystem.Keyboard.current != null && UnityEngine.InputSystem.Keyboard.current.nKey.wasPressedThisFrame)
+        {
+            aciertosOleada++; aciertosTotales++; nivel.SumarPuntos(puntosAcierto, nivel.lumi.transform.position + Vector3.up * 2); ActualizarHUD();
+        }
         activos.RemoveAll(o => o == null);
         var ol = oleadas[oleada];
         if (Time.time >= siguienteAparicion && activos.Count < ol.maxEnPantalla)

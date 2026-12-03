@@ -17,6 +17,9 @@ public class Escenas : MonoBehaviour
     CanvasGroup fundido;
     bool cambiando;
 
+    /// <summary>Modo de prueba para la demostración: se activa con ?prueba=1 en la dirección de la versión web.</summary>
+    public static bool ModoPrueba => (Application.absoluteURL ?? "").Contains("prueba=1");
+
     public static string EscenaDeNivel(int nivel)
     {
         string nombre = "Nivel" + nivel;
