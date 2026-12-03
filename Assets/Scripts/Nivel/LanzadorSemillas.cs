@@ -32,7 +32,9 @@ public class LanzadorSemillas : MonoBehaviour
         var mouse = Mouse.current;
         if (mouse == null || cam == null) return;
         bool pausado = Time.timeScale == 0;
-        Cursor.visible = pausado || !(ControladorNivel.Actual?.Jugando ?? true);
+        // Sobre la interfaz (botones, pantallas de instrucciones) se ve el cursor normal; en el juego, la mira
+        bool sobreInterfaz = UnityEngine.EventSystems.EventSystem.current != null && UnityEngine.EventSystems.EventSystem.current.IsPointerOverGameObject();
+        Cursor.visible = pausado || sobreInterfaz || !(ControladorNivel.Actual?.Jugando ?? true);
         var pos = cam.ScreenToWorldPoint(mouse.position.ReadValue());
         pos.z = 0;
         if (mira != null)
@@ -42,9 +44,6 @@ public class LanzadorSemillas : MonoBehaviour
             mira.localScale = Vector3.one * (Recargando ? 0.75f : 1f);
         }
         if (pausado || ControladorNivel.Actual == null || !ControladorNivel.Actual.Jugando) return;
-
-        // Un clic sobre un botón (por ejemplo, pausa) no lanza semillas
-        bool sobreInterfaz = UnityEngine.EventSystems.EventSystem.current != null && UnityEngine.EventSystems.EventSystem.current.IsPointerOverGameObject();
         if (mouse.leftButton.wasPressedThisFrame && !sobreInterfaz && Time.time - ultimo >= cadencia)
         {
             if (Recargando || Municion <= 0)

@@ -6,12 +6,14 @@ public enum Comportamiento { CaerZigzag, Patrullar, Saltar }
 /// <summary>
 /// Enemigo del Nivel 2 (espora, oruga u hongo de la Marchitez) que lleva un concepto escrito. Cada tipo tiene su
 /// movimiento programado: la espora cae en zigzag, la oruga patrulla una plataforma y el hongo da saltos.
-/// Si es un objetivo CORRECTO y escapa, Lumi pierde una hoja de vida.
+/// Su color indica su facción (lo que la planta absorbe, lo que produce, contaminación, partes de la hoja u otras
+/// partes). Si es una espora CORRECTA y toca el suelo, Lumi pierde una hoja de vida.
 /// </summary>
 public class Objetivo : MonoBehaviour
 {
     public SpriteRenderer render;
     public Text etiqueta;
+    public Image fondoEtiqueta;
     public Comportamiento comportamiento;
 
     public string Concepto { get; private set; }
@@ -22,8 +24,11 @@ public class Objetivo : MonoBehaviour
     float velocidad, tiempo, vida, xInicio, yInicio, limiteIzq, limiteDer, direccion = 1, ySuelo;
     float vy;
 
-    public void Iniciar(Nivel2Plaga n, string concepto, bool correcto, float vel, float limIzq, float limDer, float suelo)
+    public void Iniciar(Nivel2Plaga n, string concepto, bool correcto, Color color, float vel, float limIzq, float limDer, float suelo)
     {
+        // El sprite es gris: al teñirlo toma el color de su facción
+        render.color = Color.Lerp(color, Color.white, 0.15f);
+        if (fondoEtiqueta != null) fondoEtiqueta.color = Color.Lerp(color, Color.white, 0.55f);
         nivel = n;
         Concepto = concepto;
         Correcto = correcto;

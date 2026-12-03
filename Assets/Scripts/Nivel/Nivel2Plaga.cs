@@ -3,31 +3,34 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 
+public enum Faccion { Entra, Produce, Contamina }
+
 /// <summary>
-/// Nivel 2 "La Plaga" (zona de fuego). Las esporas de la Marchitez se disfrazan de conceptos de la fotosíntesis.
-/// En cada oleada hay una consigna (por ejemplo, "lo que la planta ABSORBE") y Lumi debe lanzar semillas de luz SOLO
-/// a los objetivos correctos.
-/// - Munición limitada, visible en el HUD.
-/// - Error: resta puntos y activa la RECARGA: 2.5 s sin poder lanzar mientras el Abuelo Ceiba explica la respuesta.
-/// - Victoria: 5 aciertos en cada una de las 3 oleadas (15 en total).
-/// - Derrota: perder las 3 hojas de vida (cada objetivo correcto que escapa quita una) o quedarse sin semillas.
-/// - Es más difícil que el Nivel 1: hay presión, y cada oleada trae más objetivos y más rápidos.
+/// Nivel 2 "La Plaga" (zona de fuego). Cada oleada cuenta una parte del proceso de la fotosíntesis:
+///   Oleada 1 → lo que ENTRA a la planta (AZUL), Oleada 2 → lo que PRODUCE (DORADO), Oleada 3 → lo que la CONTAMINA (ROJO).
+/// Cada figura significa siempre lo mismo: por ejemplo, la espora azul es el CO2 y el gusanito dorado es la glucosa.
+/// En cada oleada solo se dispara al color de esa oleada; los demás se dejan pasar.
+/// - Antes de empezar: pantalla "Cómo se juega" con demostración animada y la tabla de figuras por color.
+/// - Antes de cada oleada: pantalla corta con las figuras que hay que atacar.
+/// - Durante la oleada no hay diálogos: solo la RECARGA (minipausa educativa) si se falla.
+/// - Al terminar cada oleada: el Abuelo Ceiba explica esa parte del proceso.
+/// - Munición limitada; derrota si se acaban las semillas o las 5 hojas (las esporas correctas que tocan el suelo).
 /// </summary>
 public class Nivel2Plaga : MonoBehaviour
 {
-    [System.Serializable]
-    public class Concepto
+    public class Figura
     {
-        public string nombre;
-        public bool correcto;
-        public string explicacion;
-        public Concepto(string n, bool c, string e) { nombre = n; correcto = c; explicacion = e; }
+        public Faccion faccion;
+        public Comportamiento tipo;
+        public string concepto;
+        public Figura(Faccion f, Comportamiento t, string c) { faccion = f; tipo = t; concepto = c; }
     }
 
     public class Oleada
     {
-        public string consigna, inicio;
-        public Concepto[] conceptos;
+        public Faccion objetivo;
+        public Faccion[] evitar;
+        public string tema, explicacion;
         public float intervalo, velocidad;
         public int maxEnPantalla;
     }
@@ -35,10 +38,10 @@ public class Nivel2Plaga : MonoBehaviour
     [Header("Referencias")]
     public ControladorNivel nivel;
     public LanzadorSemillas lanzador;
-    public DialogoCeiba dialogo;
     public Objetivo prefabEspora, prefabOruga, prefabHongo;
-    public Transform[] patrullas;            // Plataformas donde caminan las orugas (centro y medio ancho en escala X)
-    public float alturaAparicion = 10.5f, limiteIzq = -9f, limiteDer = 9f, ySuelo = 0f;
+    public Sprite spriteEspora, spriteOruga, spriteHongo;
+    public Transform[] patrullas;
+    public float alturaAparicion = 8.4f, limiteIzq = -9f, limiteDer = 9f, ySuelo = 0f;
 
     [Header("Interfaz")]
     public Text textoConsigna, textoOleada, textoAciertos, textoMunicion;
@@ -46,13 +49,45 @@ public class Nivel2Plaga : MonoBehaviour
     public GameObject panelRecarga;
     public Image barraRecarga;
     public Text textoPista;
+    public PantallaModal pantallaComoJugar, pantallaOleada, pantallaExplicacion;
+    public DemoAnimada demo;
+    public GameObject avisoOleada;
+    public Text textoAvisoOleada;
 
     [Header("Reglas")]
     public int municionInicial = 32;
-    public int vidas = 3;
+    public int vidas = 5;
     public int aciertosPorOleada = 5;
     public float duracionRecarga = 2.5f;
     public int puntosAcierto = 50, puntosError = -20;
+
+    /// <summary>Las 9 figuras: cada color tiene una espora, un gusanito y un honguito, y cada uno es un concepto.</summary>
+    public static readonly Figura[] Figuras =
+    {
+        new Figura(Faccion.Entra, Comportamiento.CaerZigzag, "CO2"),
+        new Figura(Faccion.Entra, Comportamiento.Patrullar, "Agua"),
+        new Figura(Faccion.Entra, Comportamiento.Saltar, "Minerales"),
+        new Figura(Faccion.Produce, Comportamiento.CaerZigzag, "Oxígeno"),
+        new Figura(Faccion.Produce, Comportamiento.Patrullar, "Glucosa"),
+        new Figura(Faccion.Produce, Comportamiento.Saltar, "Almidón"),
+        new Figura(Faccion.Contamina, Comportamiento.CaerZigzag, "Humo"),
+        new Figura(Faccion.Contamina, Comportamiento.Patrullar, "Plástico"),
+        new Figura(Faccion.Contamina, Comportamiento.Saltar, "Basura"),
+    };
+
+    public static Color ColorDe(Faccion f)
+    {
+        switch (f)
+        {
+            case Faccion.Entra: return new Color(0.35f, 0.7f, 1f);
+            case Faccion.Produce: return new Color(1f, 0.8f, 0.2f);
+            default: return new Color(1f, 0.35f, 0.3f);
+        }
+    }
+
+    public static string ColorNombre(Faccion f) => f == Faccion.Entra ? "AZULES" : f == Faccion.Produce ? "DORADOS" : "ROJOS";
+    public static string Significado(Faccion f) => f == Faccion.Entra ? "lo que entra a la planta" : f == Faccion.Produce ? "lo que la planta produce" : "lo que la contamina";
+    static string Hex(Faccion f) => ColorUtility.ToHtmlStringRGB(ColorDe(f));
 
     readonly List<Objetivo> activos = new List<Objetivo>();
     Oleada[] oleadas;
@@ -60,84 +95,91 @@ public class Nivel2Plaga : MonoBehaviour
     bool entreOleadas = true, recargando;
     float siguienteAparicion;
 
-    // Durante la recarga (minipausa educativa) los enemigos se detienen y no aparecen nuevos
+    // Entre oleadas y durante la recarga (minipausa educativa) los enemigos se detienen y no aparecen nuevos
     public bool Jugando => nivel != null && nivel.Jugando && !entreOleadas && !recargando;
 
     void Awake()
     {
         oleadas = new[]
         {
-            new Oleada {
-                consigna = "Lanza semillas solo a lo que la planta ABSORBE",
-                inicio = "¡Cuidado, Lumi! Las esporas se disfrazan de lo que una planta necesita. Lanza tus semillas de luz SOLO a lo que la planta ABSORBE para hacer la fotosíntesis. Apunta con el mouse y haz clic.",
-                intervalo = 1.9f, velocidad = 1.1f, maxEnPantalla = 4,
-                conceptos = new[] {
-                    new Concepto("Agua", true, "¡Sí! La raíz absorbe el agua del suelo."),
-                    new Concepto("Luz solar", true, "¡Sí! La hoja capta la luz del sol con la clorofila."),
-                    new Concepto("CO2", true, "¡Sí! El dióxido de carbono entra por los estomas de la hoja."),
-                    new Concepto("Minerales", true, "¡Sí! La raíz absorbe minerales junto con el agua."),
-                    new Concepto("Oxígeno", false, "El oxígeno NO se absorbe en la fotosíntesis: es lo que la planta LIBERA al final."),
-                    new Concepto("Glucosa", false, "La glucosa es el azúcar que la planta PRODUCE; no la toma de afuera."),
-                    new Concepto("Humo", false, "El humo contamina el aire. La planta necesita CO2 limpio, no humo."),
-                    new Concepto("Plástico", false, "El plástico es basura: ninguna planta lo absorbe ni lo usa."),
-                }
-            },
-            new Oleada {
-                consigna = "Ahora lanza solo a lo que la planta PRODUCE",
-                inicio = "¡Muy bien! Ahora cambia la regla: lanza SOLO a lo que la planta PRODUCE con la fotosíntesis.",
-                intervalo = 1.6f, velocidad = 1.4f, maxEnPantalla = 5,
-                conceptos = new[] {
-                    new Concepto("Oxígeno", true, "¡Correcto! La planta libera oxígeno al aire."),
-                    new Concepto("Glucosa", true, "¡Correcto! La glucosa es el alimento que fabrica la planta."),
-                    new Concepto("Azúcar", true, "¡Correcto! La glucosa es un azúcar: el alimento de la planta."),
-                    new Concepto("Agua", false, "El agua no se produce: la raíz la ABSORBE del suelo."),
-                    new Concepto("CO2", false, "El CO2 entra por los estomas: la planta lo absorbe, no lo produce."),
-                    new Concepto("Luz solar", false, "La luz viene del sol. La planta la capta, no la produce."),
-                    new Concepto("Minerales", false, "Los minerales vienen del suelo y entran por la raíz."),
-                }
-            },
-            new Oleada {
-                consigna = "Lanza solo a lo que está en la HOJA",
-                inicio = "¡Última oleada! La fotosíntesis ocurre en la hoja. Lanza SOLO a las partes que están EN LA HOJA.",
-                intervalo = 1.3f, velocidad = 1.75f, maxEnPantalla = 6,
-                conceptos = new[] {
-                    new Concepto("Clorofila", true, "¡Exacto! La clorofila es el pigmento verde de la hoja que capta la luz."),
-                    new Concepto("Estomas", true, "¡Exacto! Los estomas son poros de la hoja por donde entra el CO2."),
-                    new Concepto("Cloroplastos", true, "¡Exacto! En los cloroplastos de la hoja ocurre la fotosíntesis."),
-                    new Concepto("Nervaduras", true, "¡Exacto! Las nervaduras llevan el agua por la hoja."),
-                    new Concepto("Raíz", false, "La raíz está bajo tierra y absorbe agua; no es parte de la hoja."),
-                    new Concepto("Pelos radicales", false, "Los pelos radicales están en la raíz y ayudan a absorber agua."),
-                    new Concepto("Polen", false, "El polen está en la flor y sirve para la reproducción."),
-                    new Concepto("Semilla", false, "La semilla está en el fruto: de ella nace una planta nueva."),
-                }
-            },
+            new Oleada { objetivo = Faccion.Entra, evitar = new[] { Faccion.Produce }, tema = "Lo que ENTRA a la planta",
+                intervalo = 1.9f, velocidad = 0.9f, maxEnPantalla = 4,
+                explicacion = "¡Felicidades! Acabas de conocer lo que ENTRA a la planta para hacer la fotosíntesis:\n\n" +
+                              "• El AGUA y los MINERALES entran por la raíz y suben por el tallo.\n" +
+                              "• El CO2 entra por los estomas, unos poros diminutos de la hoja.\n" +
+                              "• Y la LUZ del sol la atrapa la clorofila, lo verde de la hoja.\n\n" +
+                              "Con esos ingredientes, la planta puede fabricar su propio alimento." },
+            new Oleada { objetivo = Faccion.Produce, evitar = new[] { Faccion.Entra, Faccion.Contamina }, tema = "Lo que la planta PRODUCE",
+                intervalo = 1.6f, velocidad = 1.3f, maxEnPantalla = 5,
+                explicacion = "¡Muy bien! Esto es lo que la planta PRODUCE con esos ingredientes:\n\n" +
+                              "• GLUCOSA: un azúcar que es su alimento y le da energía para crecer.\n" +
+                              "• ALMIDÓN: así guarda la glucosa que le sobra, en raíces, tallos y semillas.\n" +
+                              "• OXÍGENO: lo libera al aire… ¡es el que nosotros respiramos!" },
+            new Oleada { objetivo = Faccion.Contamina, evitar = new[] { Faccion.Entra, Faccion.Produce }, tema = "Lo que CONTAMINA a la planta",
+                intervalo = 1.3f, velocidad = 1.7f, maxEnPantalla = 6,
+                explicacion = "¡Limpiaste el bosque! La CONTAMINACIÓN daña todo el proceso:\n\n" +
+                              "• El HUMO ensucia el aire y tapa los estomas: entra menos CO2.\n" +
+                              "• El PLÁSTICO y la BASURA ensucian el suelo y el agua que absorbe la raíz.\n\n" +
+                              "Así se completa el ciclo: lo que ENTRA → lo que se PRODUCE → y lo que hay que cuidar para que nada lo CONTAMINE." },
         };
     }
 
     void Start()
     {
         lanzador.Municion = municionInicial;
-        ActualizarHUD();
         panelRecarga.SetActive(false);
-        StartCoroutine(SiguienteOleada());
+        avisoOleada.SetActive(false);
+        ActualizarHUD();
+        StartCoroutine(Partida());
     }
 
-    IEnumerator SiguienteOleada()
+    Sprite SpriteDe(Comportamiento t) => t == Comportamiento.CaerZigzag ? spriteEspora : t == Comportamiento.Patrullar ? spriteOruga : spriteHongo;
+
+    IEnumerator Partida()
+    {
+        demo.Configurar(ColorDe(Faccion.Entra), "CO2", ColorDe(Faccion.Produce), "Oxígeno");
+        yield return pantallaComoJugar.Mostrar("Cómo se juega", "", "¡Entendido!");
+        for (oleada = 0; oleada < oleadas.Length; oleada++)
+        {
+            yield return JugarOleada(oleadas[oleada]);
+            if (!nivel.Jugando) yield break;   // Game Over
+            string boton = oleada + 1 < oleadas.Length ? $"¡Sí! Vamos a la oleada {oleada + 2}" : "Continuar";
+            yield return pantallaExplicacion.Mostrar("El Abuelo Ceiba te explica", oleadas[oleada].explicacion, boton);
+        }
+        int bono = lanzador.Municion * 10 + vidas * 100;
+        nivel.TerminarNivel(bono, $"Aciertos: {aciertosTotales} · Errores: {errores}. Bono por {lanzador.Municion} semillas sobrantes y {vidas} hojas. En el último nivel ordenarás los pasos de la fotosíntesis dentro del tronco.");
+    }
+
+    IEnumerator JugarOleada(Oleada ol)
     {
         entreOleadas = true;
-        foreach (var o in activos) if (o != null) Destroy(o.gameObject);
-        activos.Clear();
-        oleada++;
         aciertosOleada = 0;
-        var ol = oleadas[oleada];
         textoOleada.text = $"Oleada {oleada + 1} de {oleadas.Length}";
-        textoConsigna.text = ol.consigna;
+        textoConsigna.text = $"Dispara a los <color=#{Hex(ol.objetivo)}>{ColorNombre(ol.objetivo)}</color> · {Significado(ol.objetivo)}";
         ActualizarHUD();
-        dialogo.Decir(ol.inicio, 6f);
+
+        // Pantalla corta: solo las figuras del color que hay que atacar
+        var figuras = System.Array.FindAll(Figuras, f => f.faccion == ol.objetivo);
+        pantallaOleada.Figuras(System.Array.ConvertAll(figuras, f => SpriteDe(f.tipo)), ColorDe(ol.objetivo), System.Array.ConvertAll(figuras, f => f.concepto));
+        yield return pantallaOleada.Mostrar($"Oleada {oleada + 1} · {ol.tema}",
+            $"Dispara solo a los <color=#{Hex(ol.objetivo)}>{ColorNombre(ol.objetivo)}</color>. A los demás, déjalos pasar.", "¡Vamos!");
+
         AudioJuego.Reproducir(Sfx.Brote);
-        yield return new WaitForSeconds(oleada == 0 ? 4.5f : 3f);
         entreOleadas = false;
-        siguienteAparicion = Time.time + 0.5f;
+        siguienteAparicion = Time.time + 0.4f;
+        while (aciertosOleada < aciertosPorOleada && nivel.Jugando) yield return null;
+        if (!nivel.Jugando) yield break;
+
+        // Oleada superada
+        entreOleadas = true;
+        foreach (var o in activos) if (o != null) { Efectos.Estallido(o.transform.position, Color.white, new Color(1f, 0.9f, 0.5f), 12, 2f, 0.2f); Destroy(o.gameObject); }
+        activos.Clear();
+        textoAvisoOleada.text = $"¡Oleada {oleada + 1} superada!";
+        avisoOleada.SetActive(true);
+        AudioJuego.Reproducir(Sfx.Victoria);
+        if (oleada + 1 == oleadas.Length) nivel.lumi.Celebrar();
+        yield return new WaitForSeconds(1.8f);
+        avisoOleada.SetActive(false);
     }
 
     void Update()
@@ -151,27 +193,27 @@ public class Nivel2Plaga : MonoBehaviour
             Aparecer(ol);
         }
         // Sin semillas y sin semillas en el aire: ya no se puede ganar
-        if (lanzador.Municion <= 0 && Proyectil.EnVuelo <= 0 && aciertosTotales < aciertosPorOleada * oleadas.Length)
-            nivel.PerderNivel("Te quedaste sin semillas de luz. Recuerda: cada semilla cuenta, lanza solo a lo correcto.");
+        if (lanzador.Municion <= 0 && Proyectil.EnVuelo <= 0)
+            nivel.PerderNivel("Te quedaste sin semillas de luz. Cada semilla cuenta: lanza solo al color de la oleada.");
     }
 
     void Aparecer(Oleada ol)
     {
-        // Un poco más de la mitad de los objetivos son correctos, para que siempre haya a qué lanzar
+        // Un poco más de la mitad de los objetivos son del color correcto, para que siempre haya a qué lanzar
         bool correcto = Random.value < 0.55f;
-        var lista = System.Array.FindAll(ol.conceptos, c => c.correcto == correcto);
-        var concepto = lista[Random.Range(0, lista.Length)];
+        Faccion fac = correcto ? ol.objetivo : ol.evitar[Random.Range(0, ol.evitar.Length)];
+        var opciones = System.Array.FindAll(Figuras, f => f.faccion == fac);
+        var fig = opciones[Random.Range(0, opciones.Length)];
 
-        float r = Random.value;
         Objetivo prefab;
         Vector3 pos;
         float izq = limiteIzq, der = limiteDer;
-        if (r < 0.5f || patrullas.Length == 0)
+        if (fig.tipo == Comportamiento.CaerZigzag)
         {
             prefab = prefabEspora;
             pos = new Vector3(Random.Range(limiteIzq + 1.5f, limiteDer - 1.5f), alturaAparicion, 0);
         }
-        else if (r < 0.8f)
+        else if (fig.tipo == Comportamiento.Patrullar)
         {
             prefab = prefabOruga;
             var p = patrullas[Random.Range(0, patrullas.Length)];
@@ -186,20 +228,14 @@ public class Nivel2Plaga : MonoBehaviour
         }
         var obj = Instantiate(prefab, pos, Quaternion.identity);
         obj.gameObject.SetActive(true);
-        obj.Iniciar(this, concepto.nombre, concepto.correcto, ol.velocidad * (prefab == prefabEspora ? 1f : 1.6f), izq, der, ySuelo);
+        obj.Iniciar(this, fig.concepto, correcto, ColorDe(fac), ol.velocidad * (prefab == prefabEspora ? 1f : 1.6f), izq, der, ySuelo);
         activos.Add(obj);
-        Efectos.Estallido(pos + Vector3.up * 0.5f, new Color(0.55f, 0.5f, 0.65f), new Color(0.75f, 0.6f, 0.9f), 10, 1.5f, 0.2f);
-    }
-
-    Concepto Buscar(string nombre)
-    {
-        foreach (var c in oleadas[oleada].conceptos) if (c.nombre == nombre) return c;
-        return null;
+        var c = ColorDe(fac);
+        Efectos.Estallido(pos + Vector3.up * 0.5f, c, Color.Lerp(c, Color.white, 0.5f), 10, 1.5f, 0.2f);
     }
 
     public void Impacto(Objetivo o)
     {
-        var c = Buscar(o.Concepto);
         if (o.Correcto)
         {
             aciertosOleada++;
@@ -207,13 +243,7 @@ public class Nivel2Plaga : MonoBehaviour
             nivel.SumarPuntos(puntosAcierto, o.transform.position);
             AudioJuego.Reproducir(Sfx.Acierto, 1f + aciertosOleada * 0.04f);
             Efectos.Estallido(o.transform.position, new Color(1f, 0.9f, 0.4f), new Color(0.6f, 1f, 0.5f), 30, 4f, 0.28f);
-            if (c != null) dialogo.Decir(c.explicacion, 2f);
             ActualizarHUD();
-            if (aciertosOleada >= aciertosPorOleada)
-            {
-                if (oleada + 1 < oleadas.Length) StartCoroutine(SiguienteOleada());
-                else StartCoroutine(Ganar());
-            }
         }
         else
         {
@@ -221,19 +251,23 @@ public class Nivel2Plaga : MonoBehaviour
             nivel.SumarPuntos(puntosError, o.transform.position);
             AudioJuego.Reproducir(Sfx.Error);
             Efectos.Estallido(o.transform.position, new Color(0.5f, 0.4f, 0.55f), new Color(0.8f, 0.3f, 0.4f), 20, 3f, 0.25f);
-            StartCoroutine(Recarga(c != null ? c.explicacion : "Ese no era. Lee bien la consigna."));
+            var fig = System.Array.Find(Figuras, f => f.concepto == o.Concepto);
+            var ol = oleadas[oleada];
+            string pista = $"«{o.Concepto}» es <color=#{Hex(fig.faccion)}>{ColorNombre(fig.faccion).TrimEnd('S').TrimEnd('E')}</color>: {Significado(fig.faccion)}. " +
+                           $"En esta oleada dispara solo a los <color=#{Hex(ol.objetivo)}>{ColorNombre(ol.objetivo)}</color>.";
+            StartCoroutine(Recarga(pista));
         }
     }
 
     public void Escapo(Objetivo o)
     {
-        // Solo cuentan las esporas correctas que llegan al suelo; orugas y hongos que se van no quitan vidas
+        // Solo cuentan las esporas del color correcto que llegan al suelo; gusanitos y honguitos que se van no quitan vidas
         if (!o.Correcto || !Jugando || o.comportamiento != Comportamiento.CaerZigzag) return;
         vidas--;
         AudioJuego.Reproducir(Sfx.Caida);
-        dialogo.Decir($"¡La espora «{o.Concepto}» tocó el suelo! Era una respuesta correcta. Te quedan {Mathf.Max(0, vidas)} hojas.", 3f);
+        Efectos.TextoFlotante(o.transform.position + Vector3.up, "-1 hoja", new Color(1f, 0.5f, 0.5f));
         ActualizarHUD();
-        if (vidas <= 0) nivel.PerderNivel("La Marchitez se llevó tus tres hojas. Las esporas con la respuesta correcta que tocan el suelo también cuentan: ¡atrápalas a tiempo!");
+        if (vidas <= 0) nivel.PerderNivel("La Marchitez se llevó tus hojas. Las esporas del color de la oleada que tocan el suelo también cuentan: ¡atrápalas a tiempo!");
     }
 
     /// <summary>Minipausa educativa: el lanzador se recarga mientras se muestra la pista correcta.</summary>
@@ -251,19 +285,6 @@ public class Nivel2Plaga : MonoBehaviour
         panelRecarga.SetActive(false);
         lanzador.Recargando = false;
         recargando = false;
-    }
-
-    IEnumerator Ganar()
-    {
-        entreOleadas = true;
-        foreach (var o in activos) if (o != null) Efectos.Estallido(o.transform.position, new Color(1f, 0.9f, 0.4f), Color.white, 20, 3f, 0.25f);
-        foreach (var o in activos) if (o != null) Destroy(o.gameObject);
-        activos.Clear();
-        nivel.lumi.Celebrar();
-        dialogo.Decir("¡Lo lograste! Ya distingues lo que la planta absorbe, lo que produce y dónde ocurre todo. La Marchitez se esconde dentro de mi tronco…", 0);
-        yield return new WaitForSeconds(3.5f);
-        int bono = lanzador.Municion * 10 + vidas * 100;
-        nivel.TerminarNivel(bono, $"Aciertos: {aciertosTotales} · Errores: {errores}. Bono por semillas que te sobraron y hojas de vida. En el último nivel ordenarás los pasos de la fotosíntesis.");
     }
 
     void ActualizarHUD()
