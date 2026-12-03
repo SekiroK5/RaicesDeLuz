@@ -37,6 +37,7 @@ public class Nivel3Puzzle : MonoBehaviour
     public Text textoIntentos, textoRaiz;
     public PantallaModal pantallaComoJugar, pantallaExplicacion;
     public RectTransform florCorazon;
+    public GameObject[] ocultarAlFinal;
     public Image brilloCorazon;
 
     public bool PuedeEditar { get; private set; }
@@ -215,6 +216,8 @@ public class Nivel3Puzzle : MonoBehaviour
     IEnumerator Victoria()
     {
         // Las tres raíces funcionan: se abre la flor del corazón
+        foreach (var g in ocultarAlFinal) if (g != null) g.SetActive(false);
+        textoRaiz.text = "¡Las 3 raíces despertaron!";
         florCorazon.gameObject.SetActive(true);
         AudioJuego.Reproducir(Sfx.Victoria);
         var pos = AMundo(florCorazon);
