@@ -48,7 +48,9 @@ public class CamaraSeguir : MonoBehaviour
         var d = Destino(adelantoActual);
         var p = transform.position;
         p.x = Mathf.Lerp(p.x, d.x, Time.deltaTime * suavidad);
-        p.y = Mathf.Lerp(p.y, d.y, Time.deltaTime * suavidadVertical);
+        // Si Lumi sube muy rápido (impulso de una flor), la cámara la alcanza antes de que quede detrás de la interfaz
+        float vel = Mathf.Abs(d.y - p.y) > 1.5f ? suavidadVertical * 3.5f : suavidadVertical;
+        p.y = Mathf.Lerp(p.y, d.y, Time.deltaTime * vel);
         p.z = -10;
         transform.position = p;
     }

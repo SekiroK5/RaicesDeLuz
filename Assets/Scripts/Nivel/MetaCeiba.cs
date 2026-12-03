@@ -8,6 +8,7 @@ using UnityEngine;
 public class MetaCeiba : MonoBehaviour
 {
     public int gotasNecesarias = 10;
+    public int totalSecretos = 2;
     public SpriteRenderer arbol;
     public Sprite dormido, despierto;
     public UnityEngine.Rendering.Universal.Light2D luz;
@@ -67,6 +68,6 @@ public class MetaCeiba : MonoBehaviour
         tutorial?.Decir("¡Ahhh… siento el agua en mis raíces! Gracias, Lumi. Pero sin luz no puedo despertar del todo… la Marchitez sigue robándola.", 0);
         yield return new WaitForSeconds(3.5f);
         int bono = 200 + Mathf.Max(0, 300 - Mathf.RoundToInt(nivel.Tiempo));
-        nivel.TerminarNivel(bono, "Aprendiste que las plantas necesitan agua y luz para vivir. En el siguiente nivel, la Marchitez intentará engañarte.");
+        nivel.TerminarNivel(bono, $"Semillas secretas: {nivel.Secretos} de {totalSecretos}. Aprendiste que las plantas necesitan agua y luz para vivir. En el siguiente nivel, la Marchitez intentará engañarte.");
     }
 }

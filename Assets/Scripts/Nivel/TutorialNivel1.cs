@@ -42,7 +42,7 @@ public class TutorialNivel1 : MonoBehaviour
         new Mision { titulo = "Despierta la flor dormida (tecla E)",
             dialogo = "La Marchitez dejó dormida a esa flor. Acércate y presiona E para despertarla." },
         new Mision { titulo = "Junta 10 gotas de rocío",
-            dialogo = "¡Mira cómo brilla! Las flores despiertas te impulsan muy alto. Úsalas y junta 10 gotas de rocío." },
+            dialogo = "¡Mira cómo brilla! Las flores despiertas te impulsan muy alto: úsalas y junta 10 gotas de rocío. Dicen que allá arriba se esconden semillas doradas…" },
         new Mision { titulo = "Lleva el rocío a mis raíces",
             dialogo = "¡Ya tienes suficiente rocío! Llévalo a mis raíces, al final del sendero." },
     };
