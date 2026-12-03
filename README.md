@@ -2,9 +2,9 @@
 
 Videojuego 2D de plataformas, disparos y puzzle sobre **la fotosíntesis y el equilibrio del bosque**. Lo desarrollé de forma individual para la **Recuperación 1 de la Unidad 2** de la materia *Creación de Videojuegos*, en **Unity 6.6** para **navegador (WebGL)**.
 
-> **Estado actual:** Avance 1 en curso. Ya están el diseño del juego ([Docs/GDD.md](Docs/GDD.md)) y el arte base del Nivel 1 (Lumi animado, el Abuelo Ceiba, objetos, enemigos, plataformas y fondo). El proyecto de Unity y el Nivel 1 jugable se agregan en los siguientes commits. El avance completo está en [Avances](#avances).
+> **Estado actual:** juego completo con sus tres niveles, publicado en itch.io. Detalles en [Docs/GDD.md](Docs/GDD.md).
 
-**Jugar en el navegador:** *(el enlace de itch.io se agrega al publicar el build)*
+**Jugar en el navegador:** https://sekirok5.itch.io/raices-de-luz
 
 ![Raíces de Luz: Lumi y el Abuelo Ceiba](Docs/Arte/portada.jpg)
 
@@ -21,8 +21,8 @@ En cada nivel el jugador aprende algo de la fotosíntesis mientras juega: qué n
 | # | Nivel | Tipo | Qué hace el jugador | Qué aprende |
 |---|---|---|---|---|
 | 1 | **El Despertar** | Exploración y tutorial | Recorre el suelo del bosque guiado por el Abuelo: camina, salta, despierta flores y junta gotas de rocío hasta llegar a sus raíces. No se pierde puntaje ni vidas. | Los controles y que las plantas necesitan agua y luz |
-| 2 | **La Plaga** | Zona de fuego | Dispara semillas de luz solo a las esporas que llevan la respuesta correcta (por ejemplo, *lo que la planta absorbe*). Munición limitada; si falla, el lanzador se recarga y el Abuelo da una pista. | Qué entra y qué sale en la fotosíntesis, y las partes de la planta |
-| 3 | **El Corazón de la Ceiba** | Puzzle | Rota e intercambia raíces con los pasos de la fotosíntesis para que la savia de luz fluya de la raíz (A) a la flor del corazón (B). Sin tiempo límite. | El orden de los pasos y la relación causa-efecto |
+| 2 | **La Plaga** | Zona de fuego | Lanza semillas de luz al color de cada oleada: **azul** (lo que entra a la planta), **dorado** (lo que produce) y **rojo** (lo que la contamina). Munición limitada; si fallas, una recarga corta te da la pista. Entre oleadas, el Abuelo explica cada parte. | Qué entra, qué sale y qué daña a la planta |
+| 3 | **El Corazón de la Ceiba** | Puzzle | Tres raíces (del agua, de la luz y de la vida): mueve, gira e intercambia las piezas con los pasos de cada proceso para que la savia de luz fluya de la raíz (A) a la flor (B). Sin tiempo límite. | El orden de los pasos y la relación causa-efecto |
 
 La dificultad sube en cada nivel: el primero no castiga, el segundo pone presión con munición y vidas, y el tercero pide razonar el orden completo del proceso.
 
@@ -107,9 +107,9 @@ RaicesDeLuz/
 
 | Avance | Entregable | Estado |
 |---|---|---|
-| 1 | Repositorio, prototipo base y Nivel 1 jugable (tutorial y misiones) | En curso |
-| 2 | Nivel 2, HUD, menú principal y audio | Pendiente |
-| 3 | Nivel 3, guardado, opciones y build web publicado | Pendiente |
+| 1 | Repositorio, prototipo base y Nivel 1 jugable (tutorial y misiones) | Listo |
+| 2 | Nivel 2, HUD, menú principal y audio | Listo |
+| 3 | Nivel 3, guardado, opciones y build web publicado | Listo |
 
 ## Créditos
 
