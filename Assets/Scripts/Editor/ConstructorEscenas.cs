@@ -452,8 +452,8 @@ public static class ConstructorEscenas
         // ---------- Cámara ----------
         var seg = cam.gameObject.AddComponent<CamaraSeguir>();
         seg.objetivo = lumi.transform;
-        seg.limiteIzquierdo = -7.5f; seg.limiteDerecho = 99.5f; seg.limiteInferior = 2.6f; seg.limiteSuperior = 12f;
-        seg.alturaExtra = 2.6f;
+        seg.limiteIzquierdo = -7.5f; seg.limiteDerecho = 99.5f; seg.limiteInferior = 3.4f; seg.limiteSuperior = 12f;
+        seg.alturaExtra = 3.4f;
         cam.transform.position = new Vector3(0, 2.5f, -10);
 
         // ---------- Flecha de objetivo ----------
@@ -990,24 +990,9 @@ public static class ConstructorEscenas
         var rb = go.AddComponent<Rigidbody2D>();
         rb.bodyType = RigidbodyType2D.Kinematic;
 
-        // Letrero con el concepto, encima del enemigo
-        float alto = s.bounds.size.y * escala - bajarSprite;
-        var placa = new GameObject("Etiqueta", typeof(RectTransform), typeof(Canvas));
-        placa.transform.SetParent(go.transform, false);
-        placa.transform.localPosition = new Vector3(0, alto + 0.35f, 0);
-        var cv = placa.GetComponent<Canvas>();
-        cv.renderMode = RenderMode.WorldSpace; cv.sortingOrder = 35;
-        var prt = (RectTransform)placa.transform;
-        prt.sizeDelta = new Vector2(260, 70); prt.localScale = Vector3.one * 0.01f;
-        var fondo = UIFabrica.Imagen("Fondo", prt, UIFabrica.SpriteDialogo, new Color(1, 1, 1, 0.95f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(260, 70), true);
-        UIFabrica.Estirar((RectTransform)fondo.transform);
-        var txt = UIFabrica.Texto("Texto", prt, "", 34, new Color(0.2f, 0.12f, 0.1f), TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(250, 64), false);
-        txt.resizeTextForBestFit = true; txt.resizeTextMinSize = 18; txt.resizeTextMaxSize = 34;
-
+        // Sin letrero: el color y la figura ya dicen qué es (se enseña en la pantalla "Cómo se juega")
         var o = go.AddComponent<Objetivo>();
         o.render = r;
-        o.etiqueta = txt;
-        o.fondoEtiqueta = fondo;
         o.comportamiento = comp;
         go.SetActive(false);
         return o;
@@ -1116,7 +1101,7 @@ public static class ConstructorEscenas
         puzzle.textoRaiz = UIFabrica.Texto("Raiz", mision.transform, "", 40, UIFabrica.ColorTitulo, TextAnchor.MiddleCenter, c, new Vector2(0, 2), new Vector2(900, 56));
         UIFabrica.Texto("Ayuda", mision.transform, "Ordena los pasos de la raíz (A) a la flor (B) · sin tiempo límite", 26, new Color(0.65f, 0.88f, 1f), TextAnchor.MiddleCenter, c, new Vector2(0, -50), new Vector2(900, 40));
 
-        UIFabrica.Texto("Ayuda bandeja", t, "Arrastra para mover o intercambiar · Clic derecho o R para girar", 26, UIFabrica.ColorTexto, TextAnchor.MiddleCenter, c, new Vector2(470, 82), new Vector2(900, 40));
+        var ayudaBandeja = UIFabrica.Texto("Ayuda bandeja", t, "Arrastra para mover o intercambiar · Clic derecho o R para girar", 26, UIFabrica.ColorTexto, TextAnchor.MiddleCenter, c, new Vector2(470, 57), new Vector2(900, 40));
         puzzle.raices = new Nivel3Puzzle.Raiz[Raices.Length];
         for (int i = 0; i < Raices.Length; i++) puzzle.raices[i] = TableroRaiz(t, puzzle, Raices[i], i);
 
@@ -1126,7 +1111,8 @@ public static class ConstructorEscenas
         var florC = UIFabrica.Imagen("Flor del corazon", t, S("Sprites/Objetos/obj_flor_meta"), Color.white, c, new Vector2(0, -120), new Vector2(420, 420));
         puzzle.florCorazon = (RectTransform)florC.transform;
 
-        puzzle.botonEnviar = UIFabrica.Boton("Enviar savia", t, "Enviar savia", c, new Vector2(470, -440), new Vector2(460, 96), 44);
+        puzzle.botonEnviar = UIFabrica.Boton("Enviar savia", t, "Enviar savia", c, new Vector2(470, -462), new Vector2(460, 92), 44);
+        puzzle.ocultarAlFinal = new[] { puzzle.botonEnviar.gameObject, ayudaBandeja.gameObject };
         puzzle.dialogo = DialogoNivel(t);
         puzzle.pantallaExplicacion = PantallaExplicacion(t);
         puzzle.pantallaComoJugar = ComoJugarNivel3(t);
@@ -1142,7 +1128,7 @@ public static class ConstructorEscenas
         var raizGO = UIFabrica.Rect("Raiz " + (indice + 1), t, c, Vector2.zero, new Vector2(1920, 1080));
         var datos = new Nivel3Puzzle.Raiz { nombre = d.nombre, explicacion = d.explicacion.Replace("\\n", "\n"), pistas = d.pistas, raiz = raizGO.gameObject };
 
-        var tablero = UIFabrica.Rect("Tablero", raizGO, c, new Vector2(-440, -150), new Vector2(paso * 3, paso * 3));
+        var tablero = UIFabrica.Rect("Tablero", raizGO, c, new Vector2(-440, -205), new Vector2(paso * 3, paso * 3));
         UIFabrica.Imagen("Corteza", tablero, UIFabrica.SpritePanel, new Color(0.35f, 0.24f, 0.16f, 0.85f), c, Vector2.zero, new Vector2(paso * 3 + 40, paso * 3 + 40), true);
         Vector2 Pos(int col, int fila) => new Vector2((col - 1) * paso, (fila - 1) * paso);
         Vector2Int Vecino(int col, int fila, int lado) => lado == 0 ? new Vector2Int(col, fila + 1) : lado == 1 ? new Vector2Int(col + 1, fila) : lado == 2 ? new Vector2Int(col, fila - 1) : new Vector2Int(col - 1, fila);
@@ -1184,7 +1170,7 @@ public static class ConstructorEscenas
         datos.flor = (RectTransform)flor.transform;
 
         // Bandeja: 3 x 2 casillas con las piezas revueltas
-        var bandeja = UIFabrica.Rect("Bandeja", raizGO, c, new Vector2(470, -150), new Vector2(paso * 3, paso * 2));
+        var bandeja = UIFabrica.Rect("Bandeja", raizGO, c, new Vector2(470, -175), new Vector2(paso * 3, paso * 2));
         UIFabrica.Imagen("Fondo", bandeja, UIFabrica.SpritePanel, new Color(1, 1, 1, 0.9f), c, Vector2.zero, new Vector2(paso * 3 + 30, paso * 2 + 30), true);
         datos.bandeja = new RanuraRaiz[6];
         for (int i = 0; i < 6; i++)
@@ -1250,8 +1236,8 @@ public static class ConstructorEscenas
         img.sprite = S("UI/pieza");
         img.raycastTarget = true;
         var conducto = UIFabrica.Imagen("Conducto", rt, S(curva ? "UI/conducto_curvo" : "UI/conducto_recto"), Color.white, c, Vector2.zero, new Vector2(tam - 8, tam - 8));
-        var placa = UIFabrica.Imagen("Placa", rt, UIFabrica.SpriteDialogo, new Color(1, 1, 1, 0.9f), c, Vector2.zero, new Vector2(140, 118), true);
-        var txt = UIFabrica.Texto("Texto", placa.transform, texto, 20, new Color(0.2f, 0.12f, 0.08f), TextAnchor.MiddleCenter, c, Vector2.zero, new Vector2(128, 110), false);
+        var placa = UIFabrica.Imagen("Placa", rt, UIFabrica.SpriteDialogo, new Color(1, 1, 1, 0.9f), c, Vector2.zero, new Vector2(124, 118), true);
+        var txt = UIFabrica.Texto("Texto", placa.transform, texto, 20, new Color(0.2f, 0.12f, 0.08f), TextAnchor.MiddleCenter, c, Vector2.zero, new Vector2(114, 110), false);
         txt.resizeTextForBestFit = true; txt.resizeTextMinSize = 14; txt.resizeTextMaxSize = 22;
         var p = rt.gameObject.AddComponent<PiezaRaiz>();
         p.paso = paso; p.curva = curva; p.explicacion = expl;
